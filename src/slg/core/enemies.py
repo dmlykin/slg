@@ -10,7 +10,14 @@ import math
 from dataclasses import dataclass
 
 from slg.core.combat import Damageable, Poise
-from slg.core.config import Config, CrawlerConfig, OrbConfig, ShardConfig, SpitterConfig
+from slg.core.config import (
+    Config,
+    CrawlerConfig,
+    OrbConfig,
+    PhysicsConfig,
+    ShardConfig,
+    SpitterConfig,
+)
 from slg.core.events import EventBus
 from slg.core.physics import (
     aabb_overlap,
@@ -21,10 +28,12 @@ from slg.core.physics import (
 from slg.core.world import Entity, World
 
 
-def _ground_ahead(entity: Entity, world: World, direction: int) -> bool:
+def _ground_ahead(entity: Entity, world: World, direction: int,
+                  cfg: PhysicsConfig | None = None) -> bool:
     """Is there floor a bit ahead-below? Prevents patrolling off ledges."""
-    probe_x = entity.x + direction * (entity.half_w + 6.0)
-    probe_y = entity.bottom + 8.0
+    phys = cfg if cfg is not None else PhysicsConfig()
+    probe_x = entity.x + direction * (entity.half_w + phys.ledge_probe_forward)
+    probe_y = entity.bottom + phys.ledge_probe_down
     return any(
         aabb_overlap(probe_x - 1.0, probe_y - 1.0, 2.0, 2.0,
                      p.left, p.top, p.width, p.height)
@@ -97,7 +106,7 @@ class Enemy:
         clamp_to_bounds(self.entity, world)
 
     def _update_stagger(self, dt: float, world: World) -> None:
-        self.entity.vx *= 0.86
+        self.entity.vx *= self.cfg.combat.enemy_stagger_friction
         self._physics(dt, world)
         if not self.poise.staggered:
             self.state = "aggro"
@@ -144,25 +153,25 @@ class Crawler(Enemy):
                 self.state_timer = 0.0
                 self.bus.publish("telegraph", entity=e, kind="crawler_bite",
                                  duration=c.telegraph)
-            elif dist > c.attack_range * 0.7:
-                if _ground_ahead(e, world, e.facing):
+            elif dist > c.attack_range * c.approach_stop_mult:
+                if _ground_ahead(e, world, e.facing, self.cfg.physics):
                     e.vx = e.facing * c.chase_speed
                 else:
                     e.vx = 0.0
             else:
-                e.vx *= 0.8
+                e.vx *= c.recover_friction
             self._physics(dt, world)
         elif self.state == "telegraph":
-            e.vx *= 0.85
-            e.facing = 1 if px >= e.x else -1
+            # bite direction is committed when the telegraph starts
+            e.vx *= c.telegraph_friction
             self._physics(dt, world)
             if self.state_timer >= c.telegraph:
                 self.state = "strike"
                 self.state_timer = 0.0
                 self._struck = False
         elif self.state == "strike":
-            e.vx = e.facing * c.chase_speed * 1.4
-            if not self._struck and self.state_timer >= c.strike_active * 0.5:
+            e.vx = e.facing * c.chase_speed * c.strike_speed_mult
+            if not self._struck and self.state_timer >= c.strike_active * c.strike_hit_at:
                 self._struck = True
                 self._try_bite(player)
             if self.state_timer >= c.strike_active:
@@ -170,28 +179,30 @@ class Crawler(Enemy):
                 self.state_timer = 0.0
             self._physics(dt, world)
         elif self.state == "recover":
-            e.vx *= 0.8
+            e.vx *= c.recover_friction
             self._physics(dt, world)
             if self.state_timer >= c.recover:
                 self.state = "aggro"
                 self.state_timer = 0.0
-                self.attack_cooldown = 0.2
+                self.attack_cooldown = c.recover_cooldown
 
     def _try_bite(self, player) -> None:
         c = self.c
         e = self.entity
         left = e.x if e.facing == 1 else e.x - c.attack_range
-        top = e.y - c.height * 0.7
+        top = e.y - c.height * c.bite_top_mult
         p_left, p_top, p_w, p_h = player.entity.aabb()
-        if aabb_overlap(left, top, c.attack_range, c.height * 1.4, p_left, p_top, p_w, p_h):
+        if aabb_overlap(left, top, c.attack_range, c.height * c.bite_height_mult,
+                        p_left, p_top, p_w, p_h):
             player.take_hit(c.damage, c.knockback, e)
 
     def _patrol(self, dt: float, world: World) -> None:
         e = self.entity
         c = self.c
-        if not _ground_ahead(e, world, e.facing) or abs(e.x - self.spawn_x) >= c.patrol_range:
+        if (not _ground_ahead(e, world, e.facing, self.cfg.physics)
+                or abs(e.x - self.spawn_x) >= c.patrol_range):
             e.facing *= -1
-        if _ground_ahead(e, world, e.facing):
+        if _ground_ahead(e, world, e.facing, self.cfg.physics):
             e.vx = e.facing * c.patrol_speed
         else:
             e.vx = 0.0
@@ -218,7 +229,7 @@ class Spitter(Enemy):
             self._update_stagger(dt, world)
             return
         if not player.entity.alive:
-            e.vx *= 0.85
+            e.vx *= s.idle_friction
             self._physics(dt, world)
             return
 
@@ -227,7 +238,7 @@ class Spitter(Enemy):
         e.facing = 1 if px >= e.x else -1
 
         if self.state == "patrol":
-            e.vx *= 0.85
+            e.vx *= s.idle_friction
             self._physics(dt, world)
             if dist < s.aggro_range:
                 self.state = "aggro"
@@ -236,12 +247,12 @@ class Spitter(Enemy):
             if dist < s.keep_min:
                 e.vx = -e.facing * s.hop_speed
             elif dist > s.keep_max:
-                if _ground_ahead(e, world, e.facing):
-                    e.vx = e.facing * s.hop_speed * 0.7
+                if _ground_ahead(e, world, e.facing, self.cfg.physics):
+                    e.vx = e.facing * s.hop_speed * s.approach_speed_mult
                 else:
                     e.vx = 0.0
             else:
-                e.vx *= 0.8
+                e.vx *= s.idle_friction
                 if self.attack_cooldown <= 0.0:
                     self.state = "telegraph"
                     self.state_timer = 0.0
@@ -249,33 +260,36 @@ class Spitter(Enemy):
                                      duration=s.telegraph)
             self._physics(dt, world)
         elif self.state == "telegraph":
-            e.vx *= 0.85
+            e.vx *= s.telegraph_friction
             self._physics(dt, world)
             if self.state_timer >= s.telegraph:
                 self._spit(player)
                 self.state = "recover"
                 self.state_timer = 0.0
         elif self.state == "recover":
-            e.vx *= 0.85
+            e.vx *= s.recover_friction
             self._physics(dt, world)
             if self.state_timer >= s.recover:
                 self.state = "aggro"
                 self.state_timer = 0.0
-                self.attack_cooldown = 0.3
+                self.attack_cooldown = s.recover_cooldown
 
     def _spit(self, player) -> None:
         s = self.s
         e = self.entity
         target = player.entity
         dx = target.x - e.x
-        t = max(0.25, abs(dx) / s.projectile_speed)
+        dy = target.y - e.y
+        t = max(s.projectile_min_time, abs(dx) / s.projectile_speed)
         vx = dx / t
-        vy = s.projectile_arc + 0.5 * self.cfg.physics.gravity * t * 0.55
+        vy = dy / t - 0.5 * self.cfg.physics.gravity * t
         self.bus.publish(
             "projectile_spawned",
             projectile=Projectile(
-                x=e.x + e.facing * e.half_w, y=e.y - e.half_h * 0.4,
+                x=e.x + e.facing * e.half_w * s.spawn_forward_mult,
+                y=e.y - e.half_h * s.spawn_lift_mult,
                 vx=vx, vy=vy, radius=s.projectile_radius, damage=s.projectile_damage,
+                life=self.cfg.combat.projectile_life,
             ),
         )
 
@@ -321,7 +335,7 @@ class Shard(Enemy):
             return
 
         if not player.entity.alive:
-            e.vx *= 0.85
+            e.vx *= s.idle_friction
             self._physics(dt, world)
             return
 
@@ -329,7 +343,7 @@ class Shard(Enemy):
         dist = abs(px - e.x)
 
         if self.state == "telegraph":
-            e.vx *= 0.82
+            e.vx *= s.telegraph_friction
             e.facing = 1 if px >= e.x else -1
             self._physics(dt, world)
             if self.state_timer >= s.telegraph:
@@ -351,7 +365,7 @@ class Shard(Enemy):
                 self.state = "recover"
                 self.state_timer = 0.0
         elif self.state == "recover":
-            e.vx *= 0.8
+            e.vx *= s.recover_friction
             self._physics(dt, world)
             if self.state_timer >= s.recover:
                 self.state = "aggro"
@@ -359,12 +373,12 @@ class Shard(Enemy):
                 self.attack_cooldown = s.relunge_cooldown
         elif self.state == "aggro":
             e.facing = 1 if px >= e.x else -1
-            if _ground_ahead(e, world, e.facing):
+            if _ground_ahead(e, world, e.facing, self.cfg.physics):
                 e.vx = e.facing * s.drift_speed
             else:
                 e.vx = 0.0
             self._physics(dt, world)
-            if dist < s.wake_radius * 1.3 and self.attack_cooldown <= 0.0:
+            if dist < s.wake_radius * s.relunge_range_mult and self.attack_cooldown <= 0.0:
                 self._wake(player)
 
     def _wake(self, player) -> None:
@@ -407,8 +421,11 @@ class Orb(Enemy):
     def _support_top(self, world: World, x: float) -> float | None:
         """Platform top under `x` reachable by the current hover, if any."""
         e = self.entity
+        o = self.o
         for p in world.platforms:
-            if p.left <= x <= p.right and e.bottom - 4.0 <= p.top <= e.bottom + 80.0:
+            if (p.left <= x <= p.right
+                    and e.bottom - o.support_step_tolerance <= p.top
+                    <= e.bottom + o.support_max_drop):
                 return p.top
         return None
 
@@ -469,7 +486,7 @@ class Orb(Enemy):
             e.facing = 1 if px >= e.x else -1
             speed = o.chase_speed
         else:
-            if self._support_top(world, e.x + e.facing * (e.half_w + 26.0)) is None:
+            if self._support_top(world, e.x + e.facing * (e.half_w + o.support_probe_ahead)) is None:
                 e.facing *= -1
             speed = o.float_speed
 
@@ -479,7 +496,7 @@ class Orb(Enemy):
 
         bob = math.sin(world.time * o.bob_rate + self._phase) * o.bob_amplitude
         target_y = self.base_y - o.hover_lift + bob
-        e.y += (target_y - e.y) * min(1.0, 8.0 * dt)
+        e.y += (target_y - e.y) * min(1.0, o.hover_lerp * dt)
 
     def _update_fall(self, dt: float, world: World) -> None:
         e = self.entity

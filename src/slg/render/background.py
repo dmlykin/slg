@@ -15,28 +15,22 @@ from slg.render.camera import SCREEN_H, SCREEN_W, SideProjection
 from slg.render.palette import PALETTE
 
 
-def _smoothstep(t: np.ndarray) -> np.ndarray:
-    return t * t * (3.0 - 2.0 * t)
-
-
 def value_noise(width: int, height: int, freq: int, rng: np.random.Generator) -> np.ndarray:
-    """Tileable-in-feel value noise via bilinear interpolation of a random grid."""
+    """Tileable-in-feel value noise: coarse random grid upscaled in C by SDL."""
     gw = int(np.ceil(width / freq)) + 2
     gh = int(np.ceil(height / freq)) + 2
-    grid = rng.random((gh, gw), dtype=np.float32)
-    ys = np.arange(height, dtype=np.float32) / freq
-    xs = np.arange(width, dtype=np.float32) / freq
-    yi = ys.astype(np.int32)
-    xi = xs.astype(np.int32)
-    yf = _smoothstep(ys - yi)
-    xf = _smoothstep(xs - xi)
-    g00 = grid[np.ix_(yi, xi)]
-    g10 = grid[np.ix_(yi, xi + 1)]
-    g01 = grid[np.ix_(yi + 1, xi)]
-    g11 = grid[np.ix_(yi + 1, xi + 1)]
-    top = g00 + (g10 - g00) * xf[None, :]
-    bottom = g01 + (g11 - g01) * xf[None, :]
-    return top + (bottom - top) * yf[:, None]
+    grid = (rng.random((gh, gw, 1), dtype=np.float32) * 255.0).astype(np.uint8)
+    surf = pygame.image.frombuffer(np.repeat(grid, 3, axis=2).tobytes(), (gw, gh), "RGB")
+    scaled = pygame.transform.smoothscale(surf, (width, height))
+    raw = np.frombuffer(pygame.image.tobytes(scaled, "RGB"), dtype=np.uint8)
+    n = raw.reshape(height, width, 3)[:, :, 0].astype(np.float32) * (1.0 / 255.0)
+    # smoothscale averages blocks, compressing contrast vs bilinear sampling;
+    # restore the bilinear std (sqrt(1/27)) so layer thresholds keep their look
+    target_std = float(np.sqrt(1.0 / 27.0))
+    std = float(n.std())
+    if std > 1e-6:
+        n = (n - float(n.mean())) * (target_std / std) + 0.5
+    return np.clip(n, 0.0, 1.0)
 
 
 def fbm(width: int, height: int, base_freq: int, octaves: int,

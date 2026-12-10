@@ -86,6 +86,26 @@ def test_player_damage_scales_with_density():
     assert crawler.entity.hp == hp0 - light.damage - boosted
 
 
+def test_attack_hit_event_reports_density_scaled_damage():
+    session = Session(spec=make_spec(enemies=[{"type": "crawler", "x": 140, "y": 185}]))
+    player = session.player
+    player.gain_substance(session.cfg.density.max_substance)
+    crawler = session.enemies[0]
+    player.entity.x = crawler.entity.x - 40.0
+    player.entity.y = crawler.entity.y
+    player.entity.facing = 1
+    hits = []
+    session.bus.subscribe(
+        "attack_hit",
+        lambda attacker, victim, x, y, damage, heavy: hits.append(damage),
+    )
+    light = session.cfg.combat.light
+    player.attack.start(light)
+    player.attack.phase = "active"
+    session._resolve_player_attacks()
+    assert hits == [max(1, round(light.damage * player.damage_mult))]
+
+
 def test_death_does_not_reset_substance():
     session = Session(spec=make_spec())
     player = session.player

@@ -86,12 +86,34 @@ def test_hub_spawn_stands_on_the_floor():
 @pytest.mark.parametrize("name", ["level_01.json", "level_02.json", "level_03.json"])
 def test_return_portal_sits_near_spawn(name):
     spec = LevelSpec.load(Path(DATA_LEVEL).parent / name)
-    assert len(spec.portals) == 1
-    portal = spec.portals[0]
+    assert len(spec.portals) >= 1
+    assert all(p.target == "hub" for p in spec.portals)
     px, py = spec.player_spawn
-    assert portal.target == "hub"
-    assert abs(portal.x - px) <= 250
-    assert abs(portal.y - py) <= 120
+    assert any(abs(p.x - px) <= 250 and abs(p.y - py) <= 120 for p in spec.portals)
+
+
+def test_level_03_bottom_portal_offers_return_before_keeper_arena():
+    from slg.core.session import Session
+
+    spec = LevelSpec.load(DATA_LEVEL_03)
+    deep = next(p for p in spec.portals if p.name == "back_03_deep")
+    trig = spec.boss_trigger
+    assert trig is not None
+    # the bottom portal sits in a safe pocket left of the boss trigger
+    assert deep.x + deep.radius < trig.x
+    assert any(pl.x <= deep.x <= pl.x + pl.width
+               and pl.y == pytest.approx(deep.y + 28, abs=2)
+               for pl in spec.platforms)
+
+    session = Session(spec=spec)
+    targets = []
+    session.bus.subscribe("travel", lambda target: targets.append(target))
+    session.player.respawn_at(deep.x, deep.y)
+    run_frames(session, 0.1)
+    assert not session.boss_gate_active
+    assert session.boss.state == "dormant"
+    session.update(session.cfg.physics.fixed_dt, InputIntents(interact_pressed=True))
+    assert targets == ["hub"]
 
 
 

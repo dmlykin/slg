@@ -17,7 +17,7 @@ EventHandler = Callable[..., None]
 #   "telegraph"           (entity, kind, duration)
 #   "sharp_hit"           (entity, x, y)
 #   "orb_shattered"       (x, y)
-#   "attack_hit"          (attacker, victim, x, y)
+#   "attack_hit"          (attacker, victim, x, y, damage, heavy)
 #   "attack_missed"       (attacker, x, y)
 #   "roll"                (entity)
 #   "jump"                (entity)

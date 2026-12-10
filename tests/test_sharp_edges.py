@@ -5,7 +5,7 @@ from __future__ import annotations
 from slg.core.level import LevelSpec
 from slg.core.physics import touching_sharp_side
 from slg.core.player import InputIntents
-from slg.core.session import SHARP_EDGE_DAMAGE, Session
+from slg.core.session import Session
 from slg.core.world import Entity, Platform
 from tests.conftest import make_spec, run_frames
 
@@ -49,7 +49,7 @@ def test_touching_side_face_deals_damage_and_event():
     hp0 = session.player.entity.hp
     _walk_into_wall(session, 1.0)
     assert events, "sharp_hit was not published"
-    assert session.player.entity.hp == hp0 - SHARP_EDGE_DAMAGE
+    assert session.player.entity.hp == hp0 - session.cfg.physics.sharp_edge_damage
     # knocked back away from the wall (to the left)
     assert session.player.entity.vx <= 0.0
 

@@ -68,31 +68,28 @@ def move_and_collide(entity: Entity, world: World, dt: float) -> None:
         entity.vy = 0.0
 
 
-SHARP_SIDE_WIDTH = 7.0
-SHARP_SIDE_INSET = 5.0
-
-
-def touching_sharp_side(entity: Entity,
-                       platforms: list[Platform]) -> tuple[Platform, int] | None:
+def touching_sharp_side(entity: Entity, platforms: list[Platform],
+                       cfg: PhysicsConfig | None = None) -> tuple[Platform, int] | None:
     """Touching a vertical face of a sharp platform?
 
     Only a thin strip on each side face is hazardous; the top edge and the
     area above it stay safe. Returns (platform, side) where side is -1 when
     the entity is left of the platform and +1 when it is right of it.
     """
+    phys = cfg if cfg is not None else PhysicsConfig()
     for p in platforms:
         if not p.sharp:
             continue
-        strip_top = p.top + SHARP_SIDE_INSET
-        strip_h = p.height - SHARP_SIDE_INSET * 2.0
+        strip_top = p.top + phys.sharp_side_inset
+        strip_h = p.height - phys.sharp_side_inset * 2.0
         if strip_h <= 0.0:
             continue
         if aabb_overlap(entity.left, entity.top, entity.width, entity.height,
-                        p.left - SHARP_SIDE_WIDTH, strip_top,
-                        SHARP_SIDE_WIDTH, strip_h):
+                        p.left - phys.sharp_side_width, strip_top,
+                        phys.sharp_side_width, strip_h):
             return (p, -1)
         if aabb_overlap(entity.left, entity.top, entity.width, entity.height,
-                        p.right, strip_top, SHARP_SIDE_WIDTH, strip_h):
+                        p.right, strip_top, phys.sharp_side_width, strip_h):
             return (p, 1)
     return None
 

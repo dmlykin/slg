@@ -101,7 +101,7 @@ class KeeperBoss(Boss):
         if self.silent:
             self._silent_cycle += 1
             pattern = "echo_wave" if self._silent_cycle % 2 == 1 else "call_orbs"
-        elif dist > b.slam_range * 1.5:
+        elif dist > b.slam_range * b.far_orb_mult:
             pattern = "call_orbs"
         else:
             self._pattern_cycle += 1
@@ -142,14 +142,14 @@ class KeeperBoss(Boss):
         e = self.entity
         b = self.b
         if self.pattern == "lantern_slam":
-            e.vx *= 0.8
-            if not self._struck and self.state_timer >= b.slam_active * 0.4:
+            e.vx *= b.idle_friction
+            if not self._struck and self.state_timer >= b.slam_active * b.slam_hit_at:
                 self._struck = True
                 self._slam_hit(player)
             if self.state_timer >= b.slam_active:
                 self._to_recover()
         elif self.pattern == "echo_wave":
-            e.vx *= 0.8
+            e.vx *= b.idle_friction
             self._update_echo(dt, player)
         elif self.pattern == "call_orbs":
             e.vx = 0.0
@@ -169,7 +169,7 @@ class KeeperBoss(Boss):
         if not e.alive or player.state == "dead" or not e.on_ground:
             return
         if abs(e.x - self.attack_target) <= self.b.slam_range:
-            player.take_hit(self._mirror_damage(self.b.slam_damage), 360.0,
+            player.take_hit(self._mirror_damage(self.b.slam_damage), self.b.slam_knockback,
                             self.entity)
 
     def _update_echo(self, dt: float, player) -> None:
@@ -179,7 +179,7 @@ class KeeperBoss(Boss):
             e = player.entity
             if (e.alive and player.state != "dead" and e.on_ground
                     and abs(abs(e.x - self.entity.x) - self.echo_radius) <= b.echo_thickness
-                    and player.take_hit(self._mirror_damage(b.sweep_damage), 320.0,
+                    and player.take_hit(self._mirror_damage(b.sweep_damage), b.sweep_knockback,
                                          self.entity)):
                 self.echo_hit = True
         if self.echo_radius >= b.sweep_range:
@@ -204,7 +204,7 @@ class KeeperBoss(Boss):
         b = self.b
         floor = self._floor_top(world)
         left, _top, width, _height = world.bounds
-        fall_speed = b.orb_fall_height / max(0.001, b.orb_fall_time)
+        fall_speed = b.orb_fall_height / max(self.cfg.physics.fixed_dt, b.orb_fall_time)
         for target in self.drop_targets:
             x = max(left + b.orb_zone_radius, min(left + width - b.orb_zone_radius, target))
             self.orb_drops.append(OrbDrop(
@@ -233,19 +233,19 @@ class KeeperBoss(Boss):
             if zone.life <= 0.0:
                 self.shock_zones.remove(zone)
                 continue
-            if (zone.cooldown <= 0.0 and self._zone_hits(player, zone)
+            if (zone.cooldown <= 0.0 and self._zone_hits(player, zone, b)
                     and player.take_hit(self._mirror_damage(b.volley_damage),
-                                        260.0, self.entity)):
+                                        b.volley_knockback, self.entity)):
                 zone.cooldown = b.zone_hit_cooldown
 
     @staticmethod
-    def _zone_hits(player, zone: ShockZone) -> bool:
+    def _zone_hits(player, zone: ShockZone, b: KeeperConfig) -> bool:
         e = player.entity
         if not e.alive or player.state == "dead":
             return False
         if abs(e.x - zone.x) > zone.radius:
             return False
-        return e.on_ground and abs(e.bottom - zone.y) <= 40.0
+        return e.on_ground and abs(e.bottom - zone.y) <= b.zone_vertical_tolerance
 
     def _clear_hazards(self) -> None:
         self.orb_drops.clear()

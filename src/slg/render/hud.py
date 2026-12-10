@@ -25,6 +25,7 @@ class Hud:
     def __init__(self) -> None:
         self.font = _font()
         self.big_font = pygame.font.Font(None, 42)
+        self._prompt_cache: dict[tuple[str, tuple[int, int, int]], tuple[pygame.Surface, pygame.Rect]] = {}
 
     # ------------------------------------------------------------------ bars
 
@@ -79,8 +80,13 @@ class Hud:
     def interact_prompt(self, surface: pygame.Surface, text: str | None) -> None:
         if not text:
             return
-        label = self.font.render(text, True, PALETTE["spore"])
-        rect = label.get_rect(midbottom=(640, 640))
+        key = (text, PALETTE["spore"])
+        cached = self._prompt_cache.get(key)
+        if cached is None:
+            label = self.font.render(text, True, PALETTE["spore"])
+            cached = (label, label.get_rect(midbottom=(640, 640)))
+            self._prompt_cache[key] = cached
+        label, rect = cached
         pulse = 0.6 + 0.4 * math.sin(pygame.time.get_ticks() * 0.006)
         glow = pygame.Surface((rect.width + 16, rect.height + 10), pygame.SRCALPHA)
         pygame.draw.rect(glow, (*PALETTE["spore"], int(40 * pulse)),

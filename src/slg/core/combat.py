@@ -42,13 +42,11 @@ class AttackState:
     attack: AttackConfig | None = None
     timer: float = 0.0
     phase: str = "idle"          # idle | windup | active | recovery
-    has_hit: bool = False
 
     def start(self, attack: AttackConfig) -> None:
         self.attack = attack
         self.timer = 0.0
         self.phase = "windup"
-        self.has_hit = False
 
     @property
     def busy(self) -> bool:
@@ -153,13 +151,15 @@ class Damageable:
         return True
 
 
-def publish_hit(bus: EventBus, attacker: Entity, victim: Entity, attack: AttackConfig) -> None:
+def publish_hit(bus: EventBus, attacker: Entity, victim: Entity, attack: AttackConfig,
+                damage: int | None = None) -> None:
+    dealt = attack.damage if damage is None else damage
     bus.publish(
         "attack_hit",
         attacker=attacker, victim=victim,
         x=(attacker.x + victim.x) / 2.0, y=victim.y,
-        damage=attack.damage, heavy=(attack.name == "heavy"),
+        damage=dealt, heavy=(attack.name == "heavy"),
     )
-    bus.publish("entity_damaged", entity=victim, amount=attack.damage, source=attacker)
+    bus.publish("entity_damaged", entity=victim, amount=dealt, source=attacker)
     if not victim.alive:
         bus.publish("entity_died", entity=victim)

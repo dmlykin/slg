@@ -13,8 +13,10 @@ from slg.core.level import LevelSpec
 from slg.core.player import InputIntents
 from slg.core.progress import Progress
 from slg.core.session import Session
+from slg.render.background import Background
 from slg.render.camera import SCREEN_H, SCREEN_W
 from slg.render.renderer import Renderer
+from slg.render.terrain import TerrainRenderer
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 LEVEL_KEYS = ["hub", "swamp", "glass", "well"]
@@ -59,7 +61,9 @@ def _clamp_level(index: int) -> int:
     return max(0, min(len(LEVEL_KEYS) - 1, index))
 
 
-def load_level(index: int, progress: Progress) -> tuple[Session, Renderer, AudioSystem]:
+def load_level(index: int, progress: Progress,
+               bake_cache: dict[str, tuple[Background, TerrainRenderer]] | None = None,
+               ) -> tuple[Session, Renderer, AudioSystem]:
     index = _clamp_level(index)
     key = LEVEL_KEYS[index]
     spec = LevelSpec.load(LEVELS[key])
@@ -69,13 +73,37 @@ def load_level(index: int, progress: Progress) -> tuple[Session, Renderer, Audio
     else:
         title, subtitle = VICTORY_TEXT[key]
         hint = VICTORY_HINT
+    baked = bake_cache.get(key) if bake_cache is not None else None
     renderer = Renderer(session, victory_title=title, victory_subtitle=subtitle,
                         victory_hint=hint, finale_title=HUB_FINALE_TEXT[0],
                         finale_subtitle=HUB_FINALE_TEXT[1],
-                        finale_hint=HUB_FINALE_TEXT[2])
+                        finale_hint=HUB_FINALE_TEXT[2],
+                        background=baked[0] if baked else None,
+                        terrain=baked[1] if baked else None)
+    if bake_cache is not None and baked is None:
+        bake_cache[key] = (renderer.background, renderer.terrain)
     audio = AudioSystem(session.bus, theme=spec.theme)
     pygame.display.set_caption(f"Гибнущий мир — {spec.name}")
     return session, renderer, audio
+
+
+def advance_fixed_steps(session: Session, intents: InputIntents,
+                        accumulator: float) -> tuple[float, bool]:
+    """Run whole fixed steps; consume one-shot presses after the first live step.
+
+    Returns (remaining_accumulator, stepped). Hit-stop steps keep one-shots
+    buffered so a press during impact freeze still fires on the next live step.
+    """
+    fixed_dt = session.cfg.physics.fixed_dt
+    stepped = False
+    while accumulator >= fixed_dt:
+        frozen = session.hit_pause_timer > 0.0
+        session.update(fixed_dt, intents)
+        if not frozen:
+            _consume_one_shots(intents)
+            stepped = True
+        accumulator -= fixed_dt
+    return accumulator, stepped
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -91,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
 
     progress = Progress.load()
     travel_requests: list[str] = []
+    bake_cache: dict[str, tuple[Background, TerrainRenderer]] = {}
 
     def wire(session: Session, key: str) -> None:
         """Each Session owns a fresh EventBus — subscribe after every load."""
@@ -107,12 +136,13 @@ def main(argv: list[str] | None = None) -> int:
 
         def on_substance_relieved(amount: float) -> None:
             nonlocal progress
-            progress = progress.with_deposit(amount)
+            progress = (progress.with_deposit(amount)
+                        .with_substance(session.player.substance))
             progress.save()
 
         session.bus.subscribe("substance_relieved", on_substance_relieved)
 
-    session, renderer, audio = load_level(level_index, progress)
+    session, renderer, audio = load_level(level_index, progress, bake_cache)
     wire(session, LEVEL_KEYS[level_index])
     audio.set_ambient(True)
     ambient_on = True
@@ -124,7 +154,6 @@ def main(argv: list[str] | None = None) -> int:
     running = True
     while running:
         frame_time = clock.tick(60) / 1000.0
-        _consume_one_shots(intents)
 
         switch_to: int | None = None
         for event in pygame.event.get():
@@ -168,27 +197,20 @@ def main(argv: list[str] | None = None) -> int:
             progress = progress.with_substance(session.player.substance)
             progress.save()
             level_index = switch_to
-            session, renderer, audio = load_level(level_index, progress)
+            session, renderer, audio = load_level(level_index, progress, bake_cache)
             wire(session, LEVEL_KEYS[level_index])
             audio.set_ambient(ambient_on)
             intents = _new_intents()
             accumulator = 0.0
             paused = False
 
-        fixed_dt = session.cfg.physics.fixed_dt
         if not paused and not session.victory:
             keys = pygame.key.get_pressed()
             intents.move = (1 if keys[pygame.K_d] else 0) - (1 if keys[pygame.K_a] else 0)
             intents.jump_held = bool(keys[pygame.K_SPACE])
 
             accumulator += min(frame_time, 0.25)
-            first_tick = True
-            while accumulator >= fixed_dt:
-                session.update(fixed_dt, intents)
-                if first_tick:
-                    _consume_one_shots(intents)
-                    first_tick = False
-                accumulator -= fixed_dt
+            accumulator, _stepped = advance_fixed_steps(session, intents, accumulator)
             renderer.update(frame_time)
 
         renderer.draw(screen, paused)

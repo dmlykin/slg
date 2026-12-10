@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pygame
 
-from slg.core.session import DEATH_RESPAWN_DELAY, Session, within_reach
+from slg.core.session import Session, within_reach
 from slg.render.background import Background
 from slg.render.camera import SCREEN_H, SCREEN_W, Projection, SideProjection
 from slg.render.characters import (
@@ -44,7 +44,9 @@ class Renderer:
                  victory_hint: str | None = "E — идти дальше",
                  finale_title: str | None = None,
                  finale_subtitle: str | None = None,
-                 finale_hint: str | None = None) -> None:
+                 finale_hint: str | None = None,
+                 background: Background | None = None,
+                 terrain: TerrainRenderer | None = None) -> None:
         self.session = session
         # Theme must be live before anything is baked.
         set_theme(session.spec.theme)
@@ -52,9 +54,10 @@ class Renderer:
             session.world.bounds,
             vertical_bias=100.0 if session.spec.vertical else -60.0,
         )
-        self.background = Background(session.world.bounds, theme=session.spec.theme,
-                                     vertical=session.spec.vertical)
-        self.terrain = TerrainRenderer(session.spec.platforms)
+        self.background = background if background is not None else Background(
+            session.world.bounds, theme=session.spec.theme, vertical=session.spec.vertical
+        )
+        self.terrain = terrain if terrain is not None else TerrainRenderer(session.spec.platforms)
         self.particles = Particles()
         self.hud = Hud()
         self.victory_title = victory_title
@@ -190,7 +193,9 @@ class Renderer:
         self._checkpoint_near = self._near_checkpoint()
         self.hud.interact_prompt(surface, self._prompt_text())
         if session.player.state == "dead":
-            self.hud.death_overlay(surface, session.death_timer / DEATH_RESPAWN_DELAY)
+            self.hud.death_overlay(
+                surface, session.death_timer / session.cfg.player.death_respawn_delay
+            )
         if session.victory:
             self.hud.victory_overlay(
                 surface, session.world.time,
@@ -209,19 +214,23 @@ class Renderer:
             self.hud.pause_overlay(surface)
 
     def _prompt_text(self) -> str | None:
-        """One prompt at a time: portal, figure face, relief, checkpoint."""
+        """One prompt at a time: finale, portal, figure face, relief, checkpoint."""
+        session = self.session
+        if session.hub_finale and not session.finale_dismissed:
+            return None
+        pad = session.cfg.hub.interact_vertical_pad
         if self._near_portal():
             return PORTAL_PROMPT
         face = self._near_face()
         if face is not None:
-            if self.session.face_state(face) == "available":
+            if session.face_state(face) == "available":
                 return FACE_PROMPTS.get(face.type, "E — ступить")
             return LOCKED_PROMPT
-        if self._near_relief() is not None and self.session.player.substance > 0:
-            if self.session.relief_armed:
+        if self._near_relief() is not None and session.player.substance > 0:
+            if session.relief_armed:
                 return RELIEF_CONFIRM_PROMPT
-            step = min(self.session.cfg.density.relief_step,
-                       self.session.player.substance)
+            step = min(session.cfg.density.relief_step,
+                       session.player.substance)
             return f"E — оставить {step:.0f} у Жрицы"
         if self._checkpoint_near:
             return CHECKPOINT_PROMPT
@@ -231,9 +240,10 @@ class Renderer:
         e = self.session.player.entity
         if self.session.player.state == "dead":
             return False
+        pad = self.session.cfg.hub.interact_vertical_pad
         for cp in self.session.spec.checkpoints:
             if (cp.name not in self.session.activated_checkpoints
-                    and within_reach(e.x, e.y, cp.x, cp.y, cp.radius)):
+                    and within_reach(e.x, e.y, cp.x, cp.y, cp.radius, pad)):
                 return True
         return False
 
@@ -241,8 +251,9 @@ class Renderer:
         e = self.session.player.entity
         if self.session.player.state == "dead":
             return None
+        pad = self.session.cfg.hub.interact_vertical_pad
         for portal in self.session.spec.portals:
-            if within_reach(e.x, e.y, portal.x, portal.y, portal.radius):
+            if within_reach(e.x, e.y, portal.x, portal.y, portal.radius, pad):
                 return portal
         return None
 
@@ -252,8 +263,9 @@ class Renderer:
         if figure is None or self.session.player.state == "dead":
             return None
         radius = self.session.cfg.hub.face_radius
+        pad = self.session.cfg.hub.interact_vertical_pad
         for face in figure.faces:
-            if within_reach(e.x, e.y, face.x, face.y, radius):
+            if within_reach(e.x, e.y, face.x, face.y, radius, pad):
                 return face
         return None
 
@@ -262,6 +274,7 @@ class Renderer:
         e = self.session.player.entity
         if relief is None or self.session.player.state == "dead":
             return None
-        if within_reach(e.x, e.y, relief.x, relief.y, relief.radius):
+        if within_reach(e.x, e.y, relief.x, relief.y, relief.radius,
+                        self.session.cfg.hub.interact_vertical_pad):
             return relief
         return None

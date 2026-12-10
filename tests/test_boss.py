@@ -65,6 +65,32 @@ def test_boss_volley_fires_projectiles(session):
     assert len(spawned) >= boss.b.volley_count
 
 
+def test_boss_keeps_facing_committed_during_telegraph_and_active(session):
+    from slg.core.player import InputIntents
+
+    run_frames(session, 0.5)
+    boss = session.boss
+    boss.activate()
+    boss.entity.x, boss.entity.y = 1100.0, 140.0
+    boss.entity.vx = boss.entity.vy = 0.0
+    p = session.player
+    p.respawn_at(1020.0, 172.0)
+    run_frames(session, 0.05, InputIntents())
+    boss.state = "telegraph"
+    boss.pattern = "slam"
+    boss.state_timer = 0.0
+    boss.entity.facing = -1
+
+    # player rolls behind the boss during the windup
+    p.respawn_at(1180.0, 172.0)
+    for _ in range(90):
+        session.update(session.cfg.physics.fixed_dt, InputIntents())
+        if boss.state == "recover":
+            break
+        assert boss.entity.facing == -1
+    assert boss.state == "recover"
+
+
 def test_phase2_at_half_hp(session):
     run_frames(session, 0.5)
     boss = session.boss

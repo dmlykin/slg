@@ -69,6 +69,23 @@ def test_crawler_bite_damages_player(session):
     assert p.entity.hp < hp0
 
 
+def test_crawler_commits_bite_direction_during_telegraph(session):
+    from slg.core.player import InputIntents
+
+    run_frames(session, 0.5)
+    p = session.player
+    c = _crawler(session)
+    c.state = "telegraph"
+    c.state_timer = 0.0
+    c.entity.facing = 1
+    hp0 = p.entity.hp
+    p.entity.x = c.entity.x - 40  # step behind the crawler during its windup
+    p.entity.y = c.entity.y
+    run_frames(session, c.c.telegraph + c.c.strike_active + 0.05, InputIntents())
+    assert c.entity.facing == 1
+    assert p.entity.hp == hp0
+
+
 def test_spitter_keeps_distance(session):
     run_frames(session, 0.5)
     p = session.player
@@ -96,20 +113,28 @@ def test_spitter_spits_projectile(session):
     assert len(session.projectiles) == 1
 
 
-def test_projectile_hits_player_or_expires(session):
-    run_frames(session, 0.5)
+def test_spitter_projectile_hits_stationary_player_on_flat_ground():
+    from slg.core.session import Session
+    from tests.conftest import make_spec
+
+    spec = make_spec(
+        player_spawn=[250, 172],
+        enemies=[{"type": "spitter", "x": 500, "y": 180}],
+        boss=None, boss_trigger=None, boss_gate=None,
+    )
+    session = Session(spec=spec)
     p = session.player
-    s = _spitter(session)
-    p.entity.x = s.entity.x - 250
-    p.entity.y = s.entity.y
     hp0 = p.entity.hp
-    hit = False
-    for _ in range(400):
-        run_frames(session, 0.05)
-        if p.entity.hp < hp0:
-            hit = True
-            break
-    assert hit or session.projectiles == [] or p.entity.hp < hp0
+    spawned = []
+    session.bus.subscribe(
+        "projectile_spawned", lambda projectile: spawned.append((projectile.vx, projectile.vy))
+    )
+
+    run_frames(session, 5.0)
+
+    assert spawned, "spitter never fired at a stationary player in range"
+    assert spawned[0][1] < 0, "spitter lob must launch upward, not into the floor"
+    assert p.entity.hp < hp0, "stationary player on the same floor must be hit"
 
 
 def test_dead_player_ignored_by_enemies(session):

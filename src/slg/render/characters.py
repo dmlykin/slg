@@ -13,13 +13,23 @@ import pygame
 from slg.render.palette import PALETTE
 
 
+_GLOW_CACHE: dict[tuple[int, tuple[int, int, int], int], pygame.Surface] = {}
+_SHADOW_CACHE: dict[int, pygame.Surface] = {}
+
+
 def _glow(surface: pygame.Surface, pos: tuple[int, int], radius: int,
           color: tuple[int, int, int], alpha: int) -> None:
     if radius <= 0:
         return
+    key = (radius, color, alpha)
+    glow = _GLOW_CACHE.get(key)
+    if glow is None:
+        r = radius * 3
+        glow = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
+        pygame.draw.circle(glow, (*color, alpha), (r, r), r)
+        if len(_GLOW_CACHE) < 256:
+            _GLOW_CACHE[key] = glow
     r = radius * 3
-    glow = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
-    pygame.draw.circle(glow, (*color, alpha), (r, r), r)
     surface.blit(glow, (pos[0] - r, pos[1] - r), special_flags=pygame.BLEND_RGBA_ADD)
 
 
@@ -36,8 +46,12 @@ def _telegraph_ring(surface: pygame.Surface, pos: tuple[int, int],
 
 def _shadow(surface: pygame.Surface, pos: tuple[int, int], half_w: float) -> None:
     w = int(half_w * 1.6)
-    shadow = pygame.Surface((w * 2, 10), pygame.SRCALPHA)
-    pygame.draw.ellipse(shadow, (0, 0, 0, 90), (0, 0, w * 2, 10))
+    shadow = _SHADOW_CACHE.get(w)
+    if shadow is None:
+        shadow = pygame.Surface((w * 2, 10), pygame.SRCALPHA)
+        pygame.draw.ellipse(shadow, (0, 0, 0, 90), (0, 0, w * 2, 10))
+        if len(_SHADOW_CACHE) < 64:
+            _SHADOW_CACHE[w] = shadow
     surface.blit(shadow, (pos[0] - w, pos[1] - 5))
 
 

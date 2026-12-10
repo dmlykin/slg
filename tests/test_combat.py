@@ -111,6 +111,49 @@ def test_stagger_interrupts_enemy_telegraph(session):
     assert crawler.state == "stagger"
 
 
+def test_hit_pause_freezes_simulation_and_buffers_intent(session):
+    from slg.core.player import InputIntents
+
+    run_frames(session, 0.5)
+    p = session.player
+    crawler = session.enemies[0]
+    crawler.entity.x = p.entity.x + 40
+    crawler.entity.y = p.entity.y
+    hp0 = crawler.entity.hp
+    run_frames(session, 0.05, InputIntents(light_pressed=True))
+    a = p.attack.attack
+    for _ in range(30):
+        session.update(session.cfg.physics.fixed_dt, InputIntents())
+        if crawler.entity.hp < hp0:
+            break
+    assert session.hit_pause_timer > 0.0
+    world_t = session.world.time
+    enemy_x = crawler.entity.x
+    run_frames(session, a.hit_pause, InputIntents(jump_pressed=True))
+    assert session.world.time == pytest.approx(world_t)
+    assert crawler.entity.x == pytest.approx(enemy_x)
+
+
+def test_attack_missed_published_only_on_whiff(session):
+    from slg.core.player import InputIntents
+
+    run_frames(session, 0.5)
+    missed = []
+    session.bus.subscribe("attack_missed", lambda attacker, x, y: missed.append(x))
+    session.enemies[0].entity.x = session.player.entity.x + 500
+    session.enemies[1].entity.x = session.player.entity.x - 500
+    run_frames(session, 0.05, InputIntents(light_pressed=True))
+    run_frames(session, 0.5, InputIntents())
+    assert len(missed) == 1
+
+    crawler = session.enemies[0]
+    crawler.entity.x = session.player.entity.x + 40
+    crawler.entity.y = session.player.entity.y
+    run_frames(session, 0.05, InputIntents(light_pressed=True))
+    run_frames(session, 0.6, InputIntents())
+    assert len(missed) == 1
+
+
 def test_enemy_death_publishes_events(session):
     run_frames(session, 0.5)
     crawler = session.enemies[0]

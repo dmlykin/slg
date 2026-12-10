@@ -20,14 +20,10 @@ from slg.core.player import InputIntents, Player
 from slg.core.progress import Progress
 from slg.core.world import Entity, World
 
-DEATH_RESPAWN_DELAY = 1.6
-SHARP_EDGE_DAMAGE = 14
-SHARP_EDGE_KNOCKBACK = 210.0
-
-
-def within_reach(ex: float, ey: float, x: float, y: float, radius: float) -> bool:
+def within_reach(ex: float, ey: float, x: float, y: float, radius: float,
+                 vertical_pad: float = 40.0) -> bool:
     """Shared proximity test for E-interactions (checkpoints, portals, faces)."""
-    return abs(ex - x) <= radius and abs(ey - y) <= radius + 40.0
+    return abs(ex - x) <= radius and abs(ey - y) <= radius + vertical_pad
 
 
 _BOSS_KINDS = {"boss", "blade", "prism", "keeper"}
@@ -63,10 +59,12 @@ class Session:
         self.bosses: list[Boss] = []
         self.projectiles: list[Projectile] = []
         self._swing_hits: set[int] = set()
+        self._was_attack_active = False
 
         self.current_checkpoint: tuple[float, float] = self.spec.player_spawn
         self.activated_checkpoints: set[str] = set()
         self.death_timer = 0.0
+        self.hit_pause_timer = 0.0
         self.victory = False
         self.boss_defeated = False
         self.boss_gate_active = False
@@ -185,6 +183,9 @@ class Session:
         self.player.respawn_at(x, y)
         self._set_boss_gate(False)
         self.death_timer = 0.0
+        self.hit_pause_timer = 0.0
+        self._was_attack_active = False
+        self._swing_hits.clear()
         self.bus.publish("respawn")
 
     def _set_boss_gate(self, closed: bool) -> None:
@@ -204,13 +205,16 @@ class Session:
     def update(self, dt: float, intents: InputIntents) -> None:
         if self.victory:
             return
+        if self.hit_pause_timer > 0.0:
+            self.hit_pause_timer = max(0.0, self.hit_pause_timer - dt)
+            return
         self.world.step_time(dt)
         self._update_relief_state()
 
         # death sequencing: fade delay handled by render via death_timer
         if self.player.state == "dead":
             self.death_timer += dt
-            if self.death_timer >= DEATH_RESPAWN_DELAY:
+            if self.death_timer >= self.cfg.player.death_respawn_delay:
                 self.respawn_everything()
             self._update_projectiles(dt)
             return
@@ -246,12 +250,13 @@ class Session:
         e = self.player.entity
         if not e.alive or self.player.state == "dead":
             return
-        hit = touching_sharp_side(e, self.world.platforms)
+        phys = self.cfg.physics
+        hit = touching_sharp_side(e, self.world.platforms, phys)
         if hit is None:
             return
         _platform, side = hit
-        if self.player.take_hit(SHARP_EDGE_DAMAGE, 0.0, None):
-            e.vx = side * SHARP_EDGE_KNOCKBACK
+        if self.player.take_hit(phys.sharp_edge_damage, 0.0, None):
+            e.vx = side * phys.sharp_edge_knockback
             self.bus.publish("sharp_hit", entity=e, x=e.x, y=e.y)
 
     # ------------------------------------------------------------------ subsystems
@@ -262,25 +267,26 @@ class Session:
         if not intents.interact_pressed:
             return
         e = self.player.entity
+        pad = self.cfg.hub.interact_vertical_pad
         if self.hub_finale and not self.finale_dismissed:
             self.finale_dismissed = True
             return
         for portal in self.spec.portals:
-            if within_reach(e.x, e.y, portal.x, portal.y, portal.radius):
+            if within_reach(e.x, e.y, portal.x, portal.y, portal.radius, pad):
                 self._restore_resources()
                 self.bus.publish("travel", target=portal.target)
                 return
         if self.spec.figure is not None:
             radius = self.cfg.hub.face_radius
             for face in self.spec.figure.faces:
-                if not within_reach(e.x, e.y, face.x, face.y, radius):
+                if not within_reach(e.x, e.y, face.x, face.y, radius, pad):
                     continue
                 if self.face_state(face) == "available":
                     self.bus.publish("travel", target=face.target)
                 return
         relief = self.spec.relief
         if (relief is not None
-                and within_reach(e.x, e.y, relief.x, relief.y, relief.radius)
+                and within_reach(e.x, e.y, relief.x, relief.y, relief.radius, pad)
                 and self.player.substance > 0):
             # first E arms, second E confirms one step; empty hands fall through
             if not self.relief_armed:
@@ -303,7 +309,8 @@ class Session:
         if relief is None or not self.relief_armed:
             return
         e = self.player.entity
-        if not within_reach(e.x, e.y, relief.x, relief.y, relief.radius):
+        if not within_reach(e.x, e.y, relief.x, relief.y, relief.radius,
+                            self.cfg.hub.interact_vertical_pad):
             self.relief_armed = False
 
     def _restore_resources(self) -> None:
@@ -313,12 +320,13 @@ class Session:
 
     def _check_checkpoint(self) -> None:
         e = self.player.entity
+        pad = self.cfg.hub.interact_vertical_pad
         for cp in self.spec.checkpoints:
             if cp.name in self.activated_checkpoints:
                 continue
-            if within_reach(e.x, e.y, cp.x, cp.y, cp.radius):
+            if within_reach(e.x, e.y, cp.x, cp.y, cp.radius, pad):
                 self.activated_checkpoints.add(cp.name)
-                self.current_checkpoint = (cp.x, cp.y - 40.0)
+                self.current_checkpoint = (cp.x, cp.y - self.cfg.player.checkpoint_respawn_lift)
                 self._restore_resources()
                 self.bus.publish("checkpoint", checkpoint=cp)
                 return
@@ -342,8 +350,13 @@ class Session:
     def _resolve_player_attacks(self) -> None:
         attack = self.player.attack
         if attack.phase != "active" or attack.attack is None:
+            if self._was_attack_active and not self._swing_hits:
+                e = self.player.entity
+                self.bus.publish("attack_missed", attacker=e, x=e.x, y=e.y)
+            self._was_attack_active = False
             self._swing_hits.clear()
             return
+        self._was_attack_active = True
         a = attack.attack
         targets: list[tuple[Entity, object]] = [
             (en.entity, en) for en in self.enemies if en.entity.alive
@@ -360,7 +373,8 @@ class Session:
                 landed = controller.take_hit(damage, a.stagger_damage, a.knockback,
                                              self.player.entity)
                 if landed:
-                    publish_hit(self.bus, self.player.entity, entity, a)
+                    self.hit_pause_timer = max(self.hit_pause_timer, a.hit_pause)
+                    publish_hit(self.bus, self.player.entity, entity, a, damage=damage)
 
     def _update_projectiles(self, dt: float) -> None:
         cfg = self.cfg.physics
@@ -385,11 +399,12 @@ class Session:
             if (self.player.entity.alive and self.player.state != "dead"
                     and aabb_overlap(pl_l, pl_t, pl_w, pl_h,
                                      e.left, e.top, e.width, e.height)
-                    and self.player.take_hit(p.damage, 120.0, None)):
+                    and self.player.take_hit(p.damage,
+                                             self.cfg.combat.projectile_stagger_damage, None)):
                 p.alive = False
                 self.projectiles.remove(p)
 
     def _check_kill_zones(self) -> None:
         e = self.player.entity
         if e.alive and in_kill_zone(e, self.world.kill_zones):
-            self.player.take_hit(10_000, 0.0, None)
+            self.player.take_hit(self.cfg.physics.kill_zone_damage, 0.0, None)

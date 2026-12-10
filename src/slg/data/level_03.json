@@ -25,7 +25,8 @@
     { "x": 300, "y": 4050, "radius": 80, "name": "well_03" }
   ],
   "portals": [
-    { "x": 480, "y": 92, "radius": 70, "name": "back_03", "target": "hub" }
+    { "x": 480, "y": 92, "radius": 70, "name": "back_03", "target": "hub" },
+    { "x": 160, "y": 4622, "radius": 70, "name": "back_03_deep", "target": "hub" }
   ],
   "enemies": [
     { "type": "crawler", "x": 1500, "y": 635 },
@@ -41,6 +42,6 @@
   "bosses": [
     { "type": "keeper", "x": 1000, "y": 4582 }
   ],
-  "boss_trigger": { "x": 0, "y": 4300, "w": 2000, "h": 350, "name": "arena" },
+  "boss_trigger": { "x": 420, "y": 4300, "w": 1580, "h": 350, "name": "arena" },
   "boss_gate": { "x": 0, "y": 4200, "w": 2000, "h": 40 }
 }

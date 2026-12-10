@@ -137,8 +137,8 @@ class Player:
             self.noise_timer = 0.0
             self.last_noise_pos = (self.entity.x, self.entity.y)
             self.noise_pulse += dt
-            if self.noise_pulse >= 0.35:
-                self.noise_pulse -= 0.35
+            if self.noise_pulse >= self.cfg.player.noise_pulse_interval:
+                self.noise_pulse -= self.cfg.player.noise_pulse_interval
         else:
             self.noise_timer += dt
             self.noise_pulse = 0.0
@@ -268,7 +268,7 @@ class Player:
         if self.state in ("idle", "run", "jump"):
             if not e.on_ground:
                 self._enter("jump")
-            elif abs(e.vx) > 12.0:
+            elif abs(e.vx) > p.run_anim_threshold:
                 if self.state != "run":
                     self._enter("run")
             else:
@@ -280,21 +280,22 @@ class Player:
         e = self.entity
         e.vx = self.roll_dir * r.speed
         if self.state_timer >= r.duration:
-            e.vx *= 0.3
+            e.vx *= r.exit_speed_mult
             self._enter("idle")
         apply_gravity(e, self.cfg.physics, dt)
         move_and_collide(e, world, dt)
         clamp_to_bounds(e, world)
 
     def _update_attack(self, dt: float, intents: InputIntents, world: World) -> None:
+        c = self.cfg.combat
         e = self.entity
         self.attack.update(dt)
         # heavy momentum drift forward during windup
-        drift = 40.0 if self.attack.attack and self.attack.attack.name == "heavy" else 0.0
+        drift = c.heavy_drift_speed if self.attack.attack and self.attack.attack.name == "heavy" else 0.0
         if self.attack.phase in ("windup", "active"):
             e.vx = e.facing * drift
         else:
-            e.vx *= 0.85
+            e.vx *= c.attack_recovery_friction
         if not self.attack.busy:
             self._enter("idle")
         apply_gravity(e, self.cfg.physics, dt)
@@ -304,7 +305,7 @@ class Player:
     def _update_heal(self, dt: float, world: World) -> None:
         p = self.cfg.player
         e = self.entity
-        e.vx *= 0.8
+        e.vx *= self.cfg.combat.heal_friction
         self.heal_timer -= dt
         if self.heal_timer <= 0.0:
             e.hp = min(e.max_hp, e.hp + p.heal_amount)

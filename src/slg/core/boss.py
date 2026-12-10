@@ -112,12 +112,12 @@ class Boss:
         b = self.b
         if self.kind == "prism":
             # ranged twin: fans of shards, a sweep only as a close-range panic
-            return "sweep" if dist < b.slam_range * 0.55 else "volley"
+            return "sweep" if dist < b.slam_range * b.prism_panic_mult else "volley"
         if self.kind == "blade":
             return self._rng.choice(("slam", "sweep"))
         if dist > b.sweep_range:
             return "volley"
-        if dist < b.slam_range * 0.6:
+        if dist < b.slam_range * b.close_pattern_mult:
             return self._rng.choice(("slam", "sweep"))
         return self._rng.choice(("sweep", "volley", "slam"))
 
@@ -151,16 +151,17 @@ class Boss:
 
         px = self._sense_target(player)
         dist = abs(px - e.x)
-        e.facing = 1 if px >= e.x else -1
+        if self.state not in ("telegraph", "active"):
+            e.facing = 1 if px >= e.x else -1
 
         if self.state == "roar":
             e.vx = 0.0
             self._physics(dt, world)
-            if self.state_timer >= 1.1:
+            if self.state_timer >= b.roar_duration:
                 self.state = "idle"
                 self.state_timer = 0.0
         elif self.state == "stagger":
-            e.vx *= 0.86
+            e.vx *= b.stagger_friction
             self._physics(dt, world)
             if not self.poise.staggered:
                 self.state = "idle"
@@ -173,11 +174,11 @@ class Boss:
                 elif dist > b.keep_max:
                     e.vx = e.facing * b.move_speed * self._speed_mult()
                 else:
-                    e.vx *= 0.8
-            elif dist > b.slam_range * 0.8:
+                    e.vx *= b.idle_friction
+            elif dist > b.slam_range * b.close_engage_mult:
                 e.vx = e.facing * b.move_speed * self._speed_mult()
             else:
-                e.vx *= 0.8
+                e.vx *= b.idle_friction
             self._physics(dt, world)
             if self.state_timer >= b.idle_between_patterns / self._speed_mult():
                 self.pattern = self._pick_pattern(dist)
@@ -188,7 +189,8 @@ class Boss:
                 self.bus.publish("telegraph", entity=e, kind=f"boss_{self.pattern}",
                                  duration=self._pattern_telegraph())
         elif self.state == "telegraph":
-            e.vx *= 0.8
+            # attack direction stays committed until recovery
+            e.vx *= b.telegraph_friction
             self._physics(dt, world)
             if self.state_timer >= self._pattern_telegraph():
                 self.state = "active"
@@ -196,7 +198,7 @@ class Boss:
         elif self.state == "active":
             self._update_active(dt, player, world, spawn_projectile)
         elif self.state == "recover":
-            e.vx *= 0.85
+            e.vx *= b.recover_friction
             self._physics(dt, world)
             if self.state_timer >= self._pattern_recover():
                 self.state = "idle"
@@ -223,40 +225,41 @@ class Boss:
         e = self.entity
         b = self.b
         if self.pattern == "slam":
-            e.vx = e.facing * b.move_speed * 0.6
-            if not self._struck and self.state_timer >= b.slam_active * 0.5:
+            e.vx = e.facing * b.move_speed * b.slam_speed_mult
+            if not self._struck and self.state_timer >= b.slam_active * b.slam_hit_at:
                 self._struck = True
                 self._try_hit_player(
                     player,
                     e.x - b.slam_range, e.y - b.height * 0.8,
                     b.slam_range * 2.0, b.height * 1.1,
-                    self._mirror_damage(b.slam_damage), 420.0,
+                    self._mirror_damage(b.slam_damage), b.slam_knockback,
                 )
             if self.state_timer >= b.slam_active:
                 self.state = "recover"
                 self.state_timer = 0.0
         elif self.pattern == "sweep":
-            e.vx = e.facing * b.move_speed * 1.2
-            if not self._struck and self.state_timer >= b.sweep_active * 0.5:
+            e.vx = e.facing * b.move_speed * b.sweep_speed_mult
+            if not self._struck and self.state_timer >= b.sweep_active * b.sweep_hit_at:
                 self._struck = True
                 left = e.x if e.facing == 1 else e.x - b.sweep_range
                 self._try_hit_player(
                     player,
                     left, e.y - b.height * 0.7,
                     b.sweep_range, b.height * 1.0,
-                    self._mirror_damage(b.sweep_damage), 340.0,
+                    self._mirror_damage(b.sweep_damage), b.sweep_knockback,
                 )
             if self.state_timer >= b.sweep_active:
                 self.state = "recover"
                 self.state_timer = 0.0
         elif self.pattern == "volley":
             e.vx = 0.0
-            shots = b.volley_count + (2 if self.phase == 2 else 0)
-            interval = 0.09
+            shots = b.volley_count + (b.phase2_extra_shots if self.phase == 2 else 0)
+            interval = b.volley_interval
             if self._volley_fired < shots and self.state_timer >= self._volley_fired * interval:
                 self._fire_volley_shot(player, spawn_projectile, self._volley_fired, shots)
                 self._volley_fired += 1
-            if self._volley_fired >= shots and self.state_timer >= shots * interval + 0.1:
+            if (self._volley_fired >= shots
+                    and self.state_timer >= shots * interval + b.volley_end_delay):
                 self.state = "recover"
                 self.state_timer = 0.0
         self._physics(dt, world)
@@ -269,14 +272,16 @@ class Boss:
         target = player.entity
         dx = target.x - e.x
         dy = target.y - e.y
-        base_t = max(0.3, abs(dx) / b.volley_projectile_speed)
+        base_t = max(b.volley_min_flight_time, abs(dx) / b.volley_projectile_speed)
         spread = ((index / max(1, total - 1)) - 0.5) * b.volley_spread if total > 1 else 0.0
         t = base_t * (1.0 + spread)
         vx = dx / t
         vy = dy / t - 0.5 * self.cfg.physics.gravity * t
         spawn_projectile(Projectile(
             x=e.x + e.facing * e.half_w * 0.6, y=e.y - e.half_h * 0.6,
-            vx=vx, vy=vy, radius=10.0, damage=self._mirror_damage(b.volley_damage),
+            vx=vx, vy=vy, radius=b.volley_projectile_radius,
+            damage=self._mirror_damage(b.volley_damage),
+            life=self.cfg.combat.projectile_life,
         ))
 
     def _physics(self, dt: float, world: World) -> None:

@@ -51,7 +51,7 @@ ITEM_ORDER = {
     "faces": ("type", "x", "y", "target", "requires"),
 }
 TOP_ORDER = ("name", "theme", "vertical", "bounds", "player_spawn", "platforms",
-             "kill_zones", "checkpoints", "portals", "figure", "enemies",
+             "kill_zones", "checkpoints", "portals", "figure", "relief", "enemies",
              "boss", "bosses", "boss_trigger", "boss_gate")
 
 COL_GRID = (44, 48, 58)
@@ -61,6 +61,7 @@ COL_PLATFORM = (90, 110, 130)
 COL_ENEMY = {"crawler": (228, 96, 72), "spitter": (140, 214, 120),
              "shard": (120, 226, 255), "orb": (116, 176, 162)}
 COL_CP = (244, 214, 110)
+COL_PORTAL = (150, 224, 204)
 COL_BOSS = (255, 120, 170)
 COL_TRIGGER = (250, 210, 80)
 COL_GATE = (240, 140, 60)
@@ -289,6 +290,9 @@ class EditorState:
         for i, c in enumerate(self.checkpoints):
             out.append(PointTarget("checkpoint", i, float(c["x"]), float(c["y"]),
                                    18.0, 18.0))
+        for i, portal in enumerate(self.data.get("portals", [])):
+            out.append(PointTarget("portal", i, float(portal["x"]), float(portal["y"]),
+                                   30.0, 78.0))
         for i, b in enumerate(self.bosses):
             half_h = BOSS_HALF_H.get(b.get("type", ""), BOSS_HALF_H_DEFAULT)
             out.append(PointTarget("boss", i, float(b["x"]), float(b["y"]), 34.0, half_h))
@@ -337,6 +341,10 @@ class EditorState:
         if sel.kind == "checkpoint" and 0 <= sel.index < len(self.checkpoints):
             c = self.checkpoints[sel.index]
             return (float(c["x"]), float(c["y"]))
+        portals = self.data.get("portals", [])
+        if sel.kind == "portal" and 0 <= sel.index < len(portals):
+            p = portals[sel.index]
+            return (float(p["x"]), float(p["y"]))
         if sel.kind == "boss" and 0 <= sel.index < len(self.bosses):
             b = self.bosses[sel.index]
             return (float(b["x"]), float(b["y"]))
@@ -366,6 +374,9 @@ class EditorState:
             self.enemies[sel.index].update(x=x, y=y)
         elif sel.kind == "checkpoint" and 0 <= sel.index < len(self.checkpoints):
             self.checkpoints[sel.index].update(x=x, y=y)
+        elif (sel.kind == "portal"
+                and 0 <= sel.index < len(self.data.get("portals", []))):
+            self.data["portals"][sel.index].update(x=x, y=y)
         elif sel.kind == "boss" and 0 <= sel.index < len(self.bosses):
             self.bosses[sel.index].update(x=x, y=y)
         elif sel.kind == "legacy_boss" and isinstance(self.data.get("boss"), dict):
@@ -486,6 +497,9 @@ class EditorState:
             self.enemies.pop(sel.index)
         elif sel.kind == "checkpoint" and 0 <= sel.index < len(self.checkpoints):
             self.checkpoints.pop(sel.index)
+        elif (sel.kind == "portal"
+                and 0 <= sel.index < len(self.data.get("portals", []))):
+            self.data["portals"].pop(sel.index)
         elif sel.kind == "boss" and 0 <= sel.index < len(self.bosses):
             self.bosses.pop(sel.index)
         elif sel.kind == "legacy_boss":
@@ -767,6 +781,11 @@ class LevelEditor:
         elif target.kind == "checkpoint":
             pygame.draw.circle(screen, COL_CP, (x, y), 9, 2)
             _bar(screen, "CP", self.small, (x + 13, y - 8), COL_CP)
+        elif target.kind == "portal":
+            portal = self.state.data["portals"][target.index]
+            pygame.draw.rect(screen, COL_PORTAL, (x - 26, y - 78, 52, 106), 2)
+            _bar(screen, str(portal.get("name", "portal")), self.small,
+                 (x + 32, y - 10), COL_PORTAL)
         elif target.kind in ("boss", "legacy_boss"):
             boss = (self.state.bosses[target.index] if target.kind == "boss"
                     else self.state.data.get("boss", {}))
