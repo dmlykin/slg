@@ -16,6 +16,7 @@ headless-тесты.
 | Один файл / тест | `.venv/bin/python -m pytest tests/test_keeper.py -q` |
 | Проверка синтаксиса | `.venv/bin/python -m compileall -q src tests` |
 | Переустановка | `uv sync` или `.venv/bin/pip install -e . pytest` |
+| Сборка Windows | GitHub Actions `Windows build` (`.github/workflows/windows.yml`): вручную или тег `v*` → Release |
 
 Линтера в проекте нет (`ruff` не установлен). Стиль: PEP 8,
 `from __future__ import annotations`, docstring-и на английском, UI-текст на
