@@ -1076,44 +1076,106 @@ def draw_manifestation(surface: pygame.Surface, manifestation, completed: bool,
 
 def draw_figure(surface: pygame.Surface, figure, face_states, to_screen,
                 time: float) -> None:
-    """The Three-Faced: a tall robed figure whose faces are doors to the levels.
+    """The Three-Faced priestess: one robed figure wearing three masks.
 
-    `face_states` matches `figure.faces`; "available" faces glow and open their
-    eyes, "locked" faces keep their eyes shut and stay dim.
+    The central mask is her own face, crowned; the side masks hang on the
+    halo at the same height, profiles turned outward. `face_states` matches
+    `figure.faces`; "available" masks glow and open their eyes, "locked"
+    masks keep their eyes shut and stay dim.
     """
     bx, by = to_screen(figure.x, figure.y, 0.0)
     sil = PALETTE["silhouette"]
     rim = PALETTE["rim"]
+    bone = PALETTE["bone"]
+    cy = by - 100  # all three masks share one line, 100px above the hem
 
-    # robe: a tall tapering column, hem at the ground
-    top = by - 190
-    pygame.draw.polygon(surface, sil, [
-        (bx - 62, by), (bx + 62, by), (bx + 38, top + 30), (bx - 38, top + 30),
-    ])
-    pygame.draw.line(surface, rim, (bx - 56, by - 6), (bx - 34, top + 34), 2)
-    pygame.draw.line(surface, rim, (bx + 40, top + 40), (bx + 50, by - 20), 1)
-    # hood
-    pygame.draw.circle(surface, sil, (bx, top + 14), 28)
-    pygame.draw.circle(surface, rim, (bx, top + 14), 27, 1)
+    # halo: straight spokes between two thin rings, translucent
+    R = 170
+    halo = pygame.Surface((R * 2 + 4, R * 2 + 4), pygame.SRCALPHA)
+    hcx = hcy = R + 2
+    for i in range(24):
+        ang = math.tau * i / 24
+        pygame.draw.line(halo, (*rim, 50), (hcx, hcy),
+                         (hcx + int(math.cos(ang) * R),
+                          hcy + int(math.sin(ang) * R)), 1)
+    pygame.draw.circle(halo, (*rim, 70), (hcx, hcy), R, 1)
+    pygame.draw.circle(halo, (*rim, 130), (hcx, hcy), R - 26, 1)
+    surface.blit(halo, (bx - hcx, cy - hcy))
+
     _shadow(surface, (bx, by), 62)
 
+    # robe: a slender column with a waist, flaring into a train at the hem
+    pygame.draw.polygon(surface, sil, [
+        (bx - 48, by), (bx + 48, by),
+        (bx + 26, by - 70), (bx + 14, by - 86), (bx - 14, by - 86),
+        (bx - 26, by - 70),
+    ])
+    pygame.draw.lines(surface, rim, False,
+                      [(bx - 44, by - 4), (bx - 24, by - 68), (bx - 13, by - 84)], 2)
+    pygame.draw.line(surface, rim, (bx + 15, by - 84), (bx + 42, by - 12), 1)
+    # mantle: a wider shoulder piece with its own rim light
+    pygame.draw.polygon(surface, sil, [
+        (bx - 40, by - 58), (bx - 34, by - 72),
+        (bx - 12, by - 88), (bx + 12, by - 88),
+        (bx + 34, by - 72), (bx + 40, by - 58),
+    ])
+    pygame.draw.lines(surface, rim, False,
+                      [(bx - 38, by - 60), (bx - 33, by - 71),
+                       (bx - 12, by - 86)], 1)
+    pygame.draw.line(surface, rim, (bx - 39, by - 58), (bx + 39, by - 58), 1)
+    # sleeves folded at the waist, hands clasped around a censer
+    pygame.draw.lines(surface, rim, False,
+                      [(bx - 16, by - 80), (bx - 21, by - 58), (bx - 4, by - 47)], 1)
+    pygame.draw.lines(surface, rim, False,
+                      [(bx + 16, by - 80), (bx + 21, by - 58), (bx + 4, by - 47)], 1)
+    pygame.draw.circle(surface, bone, (bx, by - 45), 3)
+    pygame.draw.line(surface, bone, (bx, by - 42), (bx, by - 36), 1)
+    _glow(surface, (bx, by - 33), 2, PALETTE["spore_dim"], 90)
+    pygame.draw.circle(surface, PALETTE["spore_dim"], (bx, by - 33), 2)
+    # neck and veil from the central mask down to the shoulders
+    pygame.draw.line(surface, sil, (bx, cy + 12), (bx, by - 86), 6)
+    pygame.draw.line(surface, rim, (bx - 10, cy - 12), (bx - 16, by - 82), 1)
+    pygame.draw.line(surface, rim, (bx + 10, cy - 12), (bx + 16, by - 82), 1)
+    # crown: a straight band over the central mask, one spike on top
+    pygame.draw.polygon(surface, sil, [
+        (bx - 14, cy - 14), (bx + 14, cy - 14),
+        (bx + 8, cy - 26), (bx - 8, cy - 26),
+    ])
+    pygame.draw.lines(surface, bone, True,
+                      [(bx - 13, cy - 15), (bx + 13, cy - 15),
+                       (bx + 7, cy - 25), (bx - 7, cy - 25)], 1)
+    pygame.draw.line(surface, bone, (bx, cy - 26), (bx, cy - 40), 2)
+
+    # three masks on the halo line: frontal in the middle, profiles outside
+    profile = [(4, -10), (-6, -8), (-10, -1), (-8, 5), (-4, 10),
+               (2, 8), (-2, 3), (-10, 0), (-3, -5)]
     for face, state in zip(figure.faces, face_states):
         fx, fy = to_screen(face.x, face.y, 0.0)
         available = state == "available"
         color = PALETTE["spore"] if available else PALETTE["spore_dim"]
         pulse = 0.5 + 0.5 * math.sin(time * (1.8 if available else 0.5) + fx * 0.01)
         pygame.draw.circle(surface, sil, (fx, fy), 13)
-        mask = [(fx + dx, fy + dy) for dx, dy in
-                ((-8, -8), (5, -10), (11, -1), (6, 10), (-5, 10), (-10, 0))]
-        pygame.draw.polygon(surface, PALETTE["bone"], mask)
-        pygame.draw.polygon(surface, PALETTE["rim"], mask, 1)
+        side = 0 if abs(face.x - figure.x) < 1 else (1 if face.x > figure.x else -1)
+        if side == 0:
+            mask = [(fx + dx, fy + dy) for dx, dy in
+                    ((-8, -8), (5, -10), (11, -1), (6, 10), (-5, 10), (-10, 0))]
+        else:
+            mask = [(fx + side * dx, fy + dy) for dx, dy in profile]
+        pygame.draw.polygon(surface, bone, mask)
+        pygame.draw.polygon(surface, rim, mask, 1)
+        eye_y = int(fy - 2)
         if available:
-            eye = (fx, int(fy - 2))
-            _glow(surface, eye, int(4 + pulse * 4), color, int(120 + 60 * pulse))
-            pygame.draw.circle(surface, color, (fx - 3, eye[1]), 2)
-            pygame.draw.circle(surface, color, (fx + 3, eye[1]), 2)
+            eyes = ((fx - 3, eye_y), (fx + 3, eye_y)) if side == 0 else \
+                ((fx + side * 4, eye_y),)
+            _glow(surface, (fx, eye_y), int(4 + pulse * 4), color,
+                  int(120 + 60 * pulse))
+            for eye in eyes:
+                pygame.draw.circle(surface, color, eye, 2)
+        elif side == 0:
+            pygame.draw.line(surface, PALETTE["flesh_dark"],
+                             (fx - 5, eye_y), (fx - 1, eye_y), 2)
+            pygame.draw.line(surface, PALETTE["flesh_dark"],
+                             (fx + 1, eye_y), (fx + 5, eye_y), 2)
         else:
             pygame.draw.line(surface, PALETTE["flesh_dark"],
-                             (fx - 5, fy - 2), (fx - 1, fy - 2), 2)
-            pygame.draw.line(surface, PALETTE["flesh_dark"],
-                             (fx + 1, fy - 2), (fx + 5, fy - 2), 2)
+                             (fx + side * 2, eye_y), (fx + side * 6, eye_y), 2)

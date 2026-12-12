@@ -410,7 +410,7 @@ class EndConfig(BossConfig):
 
 @dataclass(frozen=True)
 class HubConfig:
-    """Hub interactions: the Three-Faced figure and its faces."""
+    """Hub interactions: the Three-Faced priestess and her masks."""
 
     face_radius: float = 70.0      # horizontal reach of one face's zone
     interact_vertical_pad: float = 40.0

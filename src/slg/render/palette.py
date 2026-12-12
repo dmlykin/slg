@@ -104,8 +104,8 @@ WELL = {
     "ui_text": (192, 208, 200),
 }
 
-# The sanctum hub: pale stone in candle-warm light, air that waits. Faces of
-# the Three-Faced glow like banked embers; nothing here is hostile.
+# The sanctum hub: pale stone in candle-warm light, air that waits. The
+# priestess's three masks glow like banked embers; nothing here is hostile.
 SANCTUM = {
     "sky_top": (26, 24, 30),
     "sky_bottom": (60, 50, 40),

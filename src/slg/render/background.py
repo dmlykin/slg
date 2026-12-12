@@ -93,13 +93,6 @@ class Background:
             (0.38, "layer_near", 0.70, 76, True, 0.46),
             (0.62, "layer_nearest", 0.71, 58, True, 0.40),
         ),
-        # The sanctum: calm, hanging veil-like masses drifting toward the top.
-        "sanctum": (
-            (0.08, "layer_far", 0.62, 70, False, -0.22),
-            (0.20, "layer_mid", 0.64, 55, True, -0.12),
-            (0.38, "layer_near", 0.66, 44, True, -0.05),
-            (0.62, "layer_nearest", 0.68, 34, False, 0.06),
-        ),
         # The End: sparse, thinning shreds dissolving upward into nothing.
         "end": (
             (0.08, "layer_far", 0.66, 64, False, -0.34),
@@ -108,6 +101,15 @@ class Background:
             (0.62, "layer_nearest", 0.74, 30, False, -0.04),
         ),
     }
+
+    # The sanctum hub is built from straight lines only: seams, a colonnade,
+    # coffered panels and a portico — no noise. (factor, color key, alpha, style)
+    SANCTUM_LAYERS: ClassVar[tuple] = (
+        (0.08, "layer_far", 70, "seams"),
+        (0.20, "layer_mid", 110, "colonnade"),
+        (0.38, "layer_near", 145, "coffers"),
+        (0.62, "layer_nearest", 185, "portico"),
+    )
 
     # Vertical levels (a well shaft): horizontal rock strata instead of
     # horizon silhouettes; each is tiled vertically with its own parallax.
@@ -145,6 +147,14 @@ class Background:
                 surf = self._bake_vertical_layer(PALETTE[color_key], rng)
                 self._vertical_layers.append((factor, surf))
             return
+        if theme == "sanctum":
+            for factor, color_key, alpha, style in self.SANCTUM_LAYERS:
+                layer_w = int(factor * (width - SCREEN_W / 2.0)) + SCREEN_W + 64
+                surf = self._bake_sanctum_layer(layer_w, SCREEN_H,
+                                                PALETTE[color_key], rng,
+                                                alpha, style)
+                self._layers.append((factor, surf, layer_w))
+            return
         layers = self.THEME_LAYERS.get(theme, self.LAYERS)
         for factor, color_key, threshold, freq, ridge, bias in layers:
             # wide enough to cover the whole camera range at this parallax
@@ -152,6 +162,60 @@ class Background:
             surf = _bake_layer(layer_w, SCREEN_H, PALETTE[color_key], rng,
                                threshold, freq, ridge, bias)
             self._layers.append((factor, surf, layer_w))
+
+    @staticmethod
+    def _bake_sanctum_layer(width: int, height: int,
+                            color: tuple[int, int, int],
+                            rng: np.random.Generator, alpha: int,
+                            style: str) -> pygame.Surface:
+        """One sanctum layer drawn purely from straight lines."""
+        surf = pygame.Surface((width, height), pygame.SRCALPHA)
+        rim = tuple(min(255, int(c * 1.5) + 10) for c in color)
+        line = (*color, alpha)
+        accent = (*rim, min(255, alpha + 30))
+
+        def spaced(lo: int, hi: int) -> list[int]:
+            xs: list[int] = []
+            x = int(rng.integers(0, lo))
+            while x < width:
+                xs.append(x)
+                x += int(rng.integers(lo, hi))
+            return xs
+
+        if style == "seams":
+            for x in spaced(70, 130):
+                pygame.draw.line(surf, line, (x, 0), (x, height),
+                                 int(rng.integers(1, 3)))
+            for y in (int(height * 0.35), int(height * 0.62)):
+                pygame.draw.line(surf, (*rim, alpha - 20), (0, y), (width, y), 1)
+        elif style == "colonnade":
+            for x in spaced(130, 190):
+                top = int(height * 0.12)
+                pygame.draw.line(surf, line, (x, top), (x, height - 8), 5)
+                pygame.draw.line(surf, accent, (x - 13, top), (x + 13, top), 3)
+                pygame.draw.line(surf, accent, (x - 15, height - 8),
+                                 (x + 15, height - 8), 3)
+            pygame.draw.line(surf, (*rim, alpha - 30), (0, int(height * 0.12)),
+                             (width, int(height * 0.12)), 1)
+        elif style == "coffers":
+            for x in spaced(90, 130):
+                pygame.draw.line(surf, line, (x, 0), (x, height), 2)
+            y = int(rng.integers(0, 60))
+            while y < height:
+                pygame.draw.line(surf, accent, (0, y), (width, y), 3)
+                y += int(rng.integers(140, 200))
+        else:  # portico
+            pygame.draw.rect(surf, line, (0, int(height * 0.08), width, 16))
+            for x in spaced(210, 280):
+                pygame.draw.line(surf, line, (x, int(height * 0.08)),
+                                 (x, height), 13)
+            for y, th in ((int(height * 0.84), 4), (int(height * 0.91), 6)):
+                pygame.draw.line(surf, accent, (0, y), (width, y), th)
+        try:
+            surf = surf.convert_alpha()
+        except pygame.error:
+            pass  # no display yet — raw surface still works
+        return surf
 
     @staticmethod
     def _bake_vertical_layer(color: tuple[int, int, int],
