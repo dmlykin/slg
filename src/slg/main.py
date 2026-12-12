@@ -292,6 +292,7 @@ def main(argv: list[str] | None = None) -> int:
             keys = pygame.key.get_pressed()
             intents.move = (1 if keys[pygame.K_d] else 0) - (1 if keys[pygame.K_a] else 0)
             intents.jump_held = bool(keys[pygame.K_SPACE])
+            intents.block_held = bool(keys[pygame.K_i])
 
             accumulator += min(frame_time, 0.25)
             accumulator, _stepped = advance_fixed_steps(session, intents, accumulator)

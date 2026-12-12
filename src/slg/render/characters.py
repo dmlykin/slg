@@ -188,6 +188,16 @@ def _player_arm_pose(surface, player, P, shoulder, t, state):
         pygame.draw.lines(surface, sil, False, [shoulder, P(-6, -2), hand], 4)
         pygame.draw.lines(surface, sil, False, [shoulder, P(-3, 6), P(-8, 2)], 3)
         return hand
+    if player.blocking:
+        # blade raised vertically in front, off-hand braced on the flat
+        hand = P(11, -4)
+        pygame.draw.lines(surface, sil, False, [shoulder, P(6, 0), hand], 4)
+        tip = (hand[0] + f_sign(player) * 3, hand[1] - blade_len)
+        pygame.draw.line(surface, PALETTE["bone"], hand,
+                         (int(tip[0]), int(tip[1])), 3)
+        _glow(surface, (int(tip[0]), int(tip[1])), 3, PALETTE["bone"], 70)
+        pygame.draw.lines(surface, sil, False, [shoulder, P(2, 4), P(9, 2)], 3)
+        return hand
     # idle / jump
     hand = P(7, 6 + math.sin(t * 2.0) * 1.5)
     pygame.draw.lines(surface, sil, False, [shoulder, P(4, 6), hand], 4)

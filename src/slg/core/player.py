@@ -23,6 +23,7 @@ class InputIntents:
     heavy_pressed: bool = False
     heal_pressed: bool = False
     interact_pressed: bool = False
+    block_held: bool = False        # hold-to-block, not a one-shot
 
 
 class Player:
@@ -41,6 +42,7 @@ class Player:
         self.damageable = Damageable(entity)
         self.state = "idle"
         self.state_timer = 0.0
+        self.blocking = False
         self.roll_dir = 1
         self.heal_charges = p.heal_charges
         self.heal_timer = 0.0
@@ -141,6 +143,11 @@ class Player:
     def busy(self) -> bool:
         return self.state in ("roll", "attack_l", "attack_h", "heal", "hurt", "dead")
 
+    def _refresh_blocking(self, intents: InputIntents) -> None:
+        """Sword block: only while grounded and not committed to another action."""
+        self.blocking = (intents.block_held and self.entity.on_ground
+                         and not self.busy)
+
     def _enter(self, state: str) -> None:
         self.state = state
         self.state_timer = 0.0
@@ -174,6 +181,16 @@ class Player:
         """Returns True if the hit landed (not i-framed)."""
         if self.state == "dead" or self.invulnerable:
             return False
+        blocked = False
+        if (self.blocking and source is not None
+                and (source.x - self.entity.x) * self.entity.facing >= 0):
+            c = self.cfg.combat
+            if self.stamina.spend(c.block_stamina_cost):
+                blocked = True
+                damage = max(1, round(damage * c.block_damage_mult))
+                knockback *= c.block_knockback_mult
+                self.bus.publish("attack_blocked", entity=self.entity,
+                                 amount=damage, source=source)
         landed = self.damageable.try_take_hit(damage, knockback, source)
         if not landed:
             return False
@@ -185,6 +202,8 @@ class Player:
             self._enter("dead")
             self.entity.vx = 0.0
             self.bus.publish("entity_died", entity=self.entity)
+            return True
+        if blocked:
             return True
         # interrupt everything, stagger briefly
         self.attack = AttackState()
@@ -202,6 +221,7 @@ class Player:
         self.stamina.update(dt)
         self.damageable.update(dt)
         self._update_noise(dt, intents)
+        self._refresh_blocking(intents)
 
         if self.state == "dead":
             e.vx = 0.0
@@ -250,7 +270,8 @@ class Player:
         # --- facing + horizontal movement ---
         if intents.move != 0:
             e.facing = intents.move
-        target_vx = intents.move * p.run_speed
+        move_mult = self.cfg.combat.block_move_mult if self.blocking else 1.0
+        target_vx = intents.move * p.run_speed * move_mult
         accel = p.accel * (p.air_control if not grounded else 1.0)
         if e.vx < target_vx:
             e.vx = min(target_vx, e.vx + accel * dt)
@@ -263,14 +284,17 @@ class Player:
             e.facing = self.roll_dir
             self._enter("roll")
             self.bus.publish("roll", entity=e)
-        elif intents.heal_pressed and grounded and self.heal_charges > 0 and e.hp < e.max_hp:
+        elif (not self.blocking and intents.heal_pressed and grounded
+              and self.heal_charges > 0 and e.hp < e.max_hp):
             self.heal_charges -= 1
             self.heal_timer = self.cfg.combat.heal_duration
             self._enter("heal")
-        elif intents.light_pressed and self.stamina.spend(self.cfg.combat.light.stamina_cost):
+        elif (not self.blocking and intents.light_pressed
+              and self.stamina.spend(self.cfg.combat.light.stamina_cost)):
             self.attack.start(self.cfg.combat.light)
             self._enter("attack_l")
-        elif intents.heavy_pressed and self.stamina.spend(self.cfg.combat.heavy.stamina_cost):
+        elif (not self.blocking and intents.heavy_pressed
+              and self.stamina.spend(self.cfg.combat.heavy.stamina_cost)):
             self.attack.start(self.cfg.combat.heavy)
             self._enter("attack_h")
         elif intents.jump_pressed and (grounded or self.coyote_timer > 0.0):
@@ -356,4 +380,5 @@ class Player:
         self.last_noise_pos = (x, y)
         self.noise_pulse = 0.0
         self.recover_erased_substance()
+        self.blocking = False
         self._enter("idle")

@@ -90,6 +90,11 @@ class CombatConfig:
         )
     )
     heal_duration: float = 0.95
+    # sword block (hold): frontal hits are blunted for stamina
+    block_damage_mult: float = 0.25    # damage taken multiplier on a successful block
+    block_knockback_mult: float = 0.2
+    block_stamina_cost: float = 22.0   # per blocked hit
+    block_move_mult: float = 0.35      # walk speed while blocking
     heavy_drift_speed: float = 40.0
     attack_recovery_friction: float = 0.85
     heal_friction: float = 0.8
