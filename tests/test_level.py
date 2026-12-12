@@ -73,7 +73,10 @@ def test_hub_level_loads():
     assert spec.bosses == []
     assert spec.kill_zones == []
     assert spec.checkpoints == []
-    assert spec.portals == []
+    assert len(spec.portals) == 1
+    gate = spec.portals[0]
+    assert gate.target == "end"
+    assert gate.requires == ("swamp", "glass", "well")
 
 
 def test_hub_spawn_stands_on_the_floor():

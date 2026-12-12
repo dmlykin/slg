@@ -137,7 +137,41 @@ SANCTUM = {
     "ui_text": (216, 202, 170),
 }
 
-THEMES = {"swamp": SWAMP, "glass": GLASS, "well": WELL, "sanctum": SANCTUM}
+# The End: a drained sanctum beyond the last step — cold indigo nothing,
+# chalk-bone mask fragments and warm gold only where the player's density holds.
+END = {
+    "sky_top": (7, 7, 13),
+    "sky_bottom": (26, 21, 33),
+    "fog": (32, 27, 40),
+    "layer_far": (28, 24, 36),
+    "layer_mid": (21, 18, 28),
+    "layer_near": (14, 12, 20),
+    "layer_nearest": (8, 7, 12),
+    "terrain": (15, 13, 19),
+    "terrain_rim": (142, 134, 164),
+    "rust": (84, 62, 64),
+    "moss": (52, 58, 74),
+    "rot": (62, 60, 78),
+    "bone": (234, 228, 214),
+    "spore": (184, 170, 224),
+    "spore_dim": (88, 82, 110),
+    "blood": (126, 36, 44),
+    "stamina": (138, 132, 168),
+    "flesh_dark": (8, 7, 11),
+    "silhouette": (5, 4, 8),
+    "rim": (78, 72, 96),
+    "eyes": (220, 210, 240),
+    "eyes_boss": (238, 112, 104),
+    "telegraph": (238, 196, 118),
+    "danger": (208, 74, 86),
+    "heal_glow": (198, 224, 190),
+    "density": (218, 178, 110),
+    "ui_dim": (26, 22, 32),
+    "ui_text": (224, 218, 208),
+}
+
+THEMES = {"swamp": SWAMP, "glass": GLASS, "well": WELL, "sanctum": SANCTUM,
+          "end": END}
 
 _current = "swamp"
 PALETTE = dict(SWAMP)

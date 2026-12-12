@@ -11,7 +11,7 @@ from slg.render.palette import PALETTE
 FONT_SIZE = 18
 
 BOSS_LABELS = {"boss": "ПОЖИРАТЕЛЬ", "blade": "КЛИНОК", "prism": "ПРИЗМА",
-               "keeper": "СЛЕПОЙ СМОТРИТЕЛЬ"}
+               "keeper": "СЛЕПОЙ СМОТРИТЕЛЬ", "end": "КОНЕЦ"}
 
 
 def _font() -> pygame.font.Font:
@@ -46,9 +46,16 @@ class Hud:
         self._bar(surface, (24, 44), (240, 10),
                   player.stamina.value / player.stamina.max, PALETTE["stamina"], PALETTE["ui_dim"])
         if player.substance > 0:
-            self._bar(surface, (24, 58), (200, 8),
-                      player.substance / player.cfg.density.max_substance,
-                      PALETTE["density"], PALETTE["ui_dim"])
+            cap = player.cfg.density.max_substance
+            if player.erased_substance > 0:
+                self._bar(surface, (24, 58), (200, 8),
+                          player.substance / cap, PALETTE["spore_dim"], PALETTE["ui_dim"])
+                self._bar(surface, (24, 58), (200, 8),
+                          player.effective_substance / cap,
+                          PALETTE["density"], PALETTE["ui_dim"])
+            else:
+                self._bar(surface, (24, 58), (200, 8),
+                          player.substance / cap, PALETTE["density"], PALETTE["ui_dim"])
         # flask charges: small diamonds
         for i in range(player.cfg.player.heal_charges):
             x = 30 + i * 20

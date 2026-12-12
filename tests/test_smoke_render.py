@@ -20,6 +20,7 @@ LEVEL_FILE = "src/slg/data/level_01.json"
 GLASS_LEVEL_FILE = "src/slg/data/level_02.json"
 WELL_LEVEL_FILE = "src/slg/data/level_03.json"
 HUB_LEVEL_FILE = "src/slg/data/level_00.json"
+END_LEVEL_FILE = "src/slg/data/level_04.json"
 
 
 def _boot(level_file: str = LEVEL_FILE):
@@ -141,6 +142,37 @@ def test_render_hub_finale_overlay_and_dismissal():
     session.update(session.cfg.physics.fixed_dt, InputIntents(interact_pressed=True))
     assert session.finale_dismissed
     renderer.draw(screen)  # back to the hub
+    set_theme("swamp")
+    pygame.quit()
+
+
+def test_render_end_boss_patterns_void_zones_and_erased_density():
+    from slg.core.end import VoidZone
+    from slg.render.palette import current_theme, set_theme
+
+    screen, session, renderer = _boot(END_LEVEL_FILE)
+    assert current_theme() == "end"
+    boss = session.boss
+    assert boss.kind == "end"
+    boss.activate()
+    boss.void_zones.append(VoidZone(
+        x=2400.0, y=620.0, radius=boss.b.void_zone_radius,
+        life=boss.b.void_zone_life, max_life=boss.b.void_zone_life,
+    ))
+    session.player.set_substance(100.0)
+    session.player.erase_substance(40.0)
+    for pattern in ("phantom_heavy", "void_roll", "void_volley"):
+        boss.state, boss.state_timer, boss.pattern = "telegraph", 0.2, pattern
+        renderer.draw(screen)
+        boss.state, boss.state_timer = "active", 0.1
+        for _ in range(15):
+            session.update(session.cfg.physics.fixed_dt, InputIntents())
+            renderer.update(session.cfg.physics.fixed_dt)
+            renderer.draw(screen)
+    boss.entity.hp = int(boss.entity.max_hp * 0.4)
+    boss.entity.hp = 1
+    boss.take_hit(50, 0.0, 0.0)
+    renderer.draw(screen)
     set_theme("swamp")
     pygame.quit()
 

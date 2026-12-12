@@ -13,19 +13,19 @@
 | Поле | Формат | Комментарий |
 |---|---|---|
 | `name` | строка | показывается в заголовке окна |
-| `theme` | `swamp` / `glass` / `well` / `sanctum` | палитра, фон, эмбиент |
+| `theme` | `swamp` / `glass` / `well` / `sanctum` / `end` | палитра, фон, эмбиент |
 | `vertical` | bool | вертикальная камера и фон |
 | `bounds` | `[left, top, width, height]` | не правый/нижний край |
 | `player_spawn` | `[x, y]` | центр игрока |
 | `platforms` | список | `x/y` — левый верхний угол |
 | `kill_zones` | список | смерть при пересечении |
 | `checkpoints` | список | `x/y` — центр, `name` уникален |
-| `portals` | список | обратные врата в хаб, `x/y` — центр |
+| `portals` | список | врата, `x/y` — центр; `requires` — список ключей уровней для открытия |
 | `figure` | объект | Трёхликая в хабе и её `faces` |
 | `relief` | объект | чаша сброса плотности у Жрицы, `x/y` — центр |
 | `manifestation` | объект | узел построения и платформы, появляющиеся за личную плотность |
 | `enemies` | список | `type`: `crawler` / `spitter` / `shard` / `orb` |
-| `bosses` | список | `type`: `boss` / `blade` / `prism` / `keeper` |
+| `bosses` | список | `type`: `boss` / `blade` / `prism` / `keeper` / `end` |
 | `boss` | объект | legacy-одиночный босс |
 | `boss_trigger` | прямоугольник | арена активируется при входе |
 | `boss_gate` | прямоугольник | добавляется в платформы на время боя |
@@ -116,6 +116,7 @@
 | shard | 22 |
 | orb | 17 |
 | keeper | 68 |
+| end | 56 |
 | остальные боссы | 48 |
 
 `spawn.y = platform.top - half_h`. X — центр сущности. Проще всего расставить всё
@@ -236,7 +237,8 @@ session = Session(spec=spec, cfg=cfg)
 - `F2` / `Ctrl+S` — сохранить, `F5` — перечитать.
 - `Shift` + ЛКМ — добавить платформу, ПКМ — удалить.
 - `1/2/3/0` — crawler/spitter/shard/orb, `4` — чекпоинт.
-- `5/6/9` — blade/prism/keeper, `7` — триггер, `8` — ворота, `E` — спавн.
+- `5/6/9` — blade/prism/keeper, `F6` — Конец, `7` — триггер, `8` — ворота,
+  `E` — спавн.
 - `N` — `organic`, `H` — `sharp`, `Delete` — удалить выбранное.
 
 После ручной правки JSON прогони `pytest`: `format_level` и `LevelSpec`

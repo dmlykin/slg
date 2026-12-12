@@ -128,6 +128,28 @@ def test_hub_finale_requires_all_burdens():
     assert session.hub_finale is True
 
 
+def test_end_gate_locked_until_all_burdens_lifted():
+    partial = Progress().mark_defeated("swamp").mark_defeated("glass")
+    session = _hub_session(partial)
+    gate = session.spec.portals[0]
+    assert gate.target == "end"
+    assert session.portal_state(gate) == "locked"
+    targets = _travel_targets(session)
+    _stand_at(session, gate.x, gate.y)
+    _press_e(session)
+    assert targets == []
+
+    full = partial.mark_defeated("well")
+    session = _hub_session(full)
+    assert session.portal_state(session.spec.portals[0]) == "available"
+    targets = _travel_targets(session)
+    _stand_at(session, gate.x, gate.y)
+    _press_e(session)
+    assert targets == []  # first E only dismisses the hub finale overlay
+    _press_e(session)
+    assert targets == ["end"]
+
+
 def test_finale_press_dismisses_and_does_not_travel():
     session = _hub_session(
         Progress().mark_defeated("swamp").mark_defeated("glass").mark_defeated("well")

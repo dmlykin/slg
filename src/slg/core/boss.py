@@ -122,10 +122,11 @@ class Boss:
         return self._rng.choice(("sweep", "volley", "slam"))
 
     def _try_hit_player(self, player, left: float, top: float, w: float, h: float,
-                        damage: int, knockback: float) -> None:
+                        damage: int, knockback: float) -> bool:
         p_left, p_top, p_w, p_h = player.entity.aabb()
         if aabb_overlap(left, top, w, h, p_left, p_top, p_w, p_h):
-            player.take_hit(damage, knockback, self.entity)
+            return player.take_hit(damage, knockback, self.entity)
+        return False
 
     def _sense_target(self, player) -> float:
         """Where the boss aims this tick; blind bosses override this."""

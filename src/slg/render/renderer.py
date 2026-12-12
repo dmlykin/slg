@@ -35,6 +35,8 @@ FACE_PROMPTS = {
 }
 LOCKED_PROMPT = "Лик спит"
 PORTAL_PROMPT = "E — вернуться к трёхликой"
+END_PORTAL_PROMPT = "E — шагнуть к Концу"
+END_LOCKED_PROMPT = "Разлом закрыт: сними все три тяготы"
 CHECKPOINT_PROMPT = "E — коснуться сердца"
 RELIEF_CONFIRM_PROMPT = "E ещё раз — подтвердить. Снятое не вернуть."
 
@@ -85,13 +87,16 @@ class Renderer:
         glass = theme == "glass"
         well = theme == "well"
         sanctum = theme == "sanctum"
-        mult = 1.8 if well else (1.55 if glass else (0.85 if sanctum else 1.0))
+        end = theme == "end"
+        mult = 1.8 if well else (1.55 if glass else (0.85 if sanctum else (1.35 if end else 1.0)))
         if well:
             tint = (3, 5, 5)
         elif glass:
             tint = (8, 9, 14)
         elif sanctum:
             tint = (14, 11, 8)
+        elif end:
+            tint = (4, 3, 8)
         else:
             tint = (8, 10, 7)
         vignette = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
@@ -175,7 +180,8 @@ class Renderer:
             draw_checkpoint(surface, cp, cp.name in session.activated_checkpoints,
                             to_screen, session.world.time)
         for portal in session.spec.portals:
-            draw_portal(surface, portal, to_screen, session.world.time)
+            draw_portal(surface, portal, to_screen, session.world.time,
+                        locked=session.portal_state(portal) == "locked")
         if session.spec.relief is not None:
             draw_relief(surface, session.spec.relief, session.relief_armed,
                         to_screen, session.world.time)
@@ -247,7 +253,12 @@ class Renderer:
         if session.hub_finale and not session.finale_dismissed:
             return None
         pad = session.cfg.hub.interact_vertical_pad
-        if self._near_portal():
+        portal = self._near_portal()
+        if portal is not None:
+            if portal.target == "end":
+                if session.portal_state(portal) == "locked":
+                    return END_LOCKED_PROMPT
+                return END_PORTAL_PROMPT
             return PORTAL_PROMPT
         face = self._near_face()
         if face is not None:

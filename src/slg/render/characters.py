@@ -425,6 +425,8 @@ def draw_boss(surface, boss, to_screen, time):
         _draw_prism(surface, boss, to_screen, time)
     elif boss.kind == "keeper":
         _draw_keeper(surface, boss, to_screen, time)
+    elif boss.kind == "end":
+        _draw_end(surface, boss, to_screen, time)
     else:
         _draw_devourer(surface, boss, to_screen, time)
 
@@ -842,6 +844,136 @@ def _draw_keeper(surface, boss, to_screen, time):
     _shadow(surface, (sx, int(sy + e.half_h)), e.half_w * 0.8)
 
 
+# ====================================================================== end
+
+
+def _end_floor(surface, boss, to_screen) -> None:
+    """Pools of Nothing: light dies inside them, edges fray as they fade."""
+    for zone in boss.void_zones:
+        zx, zy = to_screen(zone.x, zone.y, 0)
+        fade = max(0.0, zone.life / max(0.001, zone.max_life))
+        r = int(zone.radius)
+        ry = max(5, r // 2)
+        pool = pygame.Surface((r * 2 + 8, ry * 2 + 8), pygame.SRCALPHA)
+        pygame.draw.ellipse(pool, (2, 1, 5, int(215 * fade)), (4, 4, r * 2, ry * 2))
+        pygame.draw.ellipse(pool, (*PALETTE["spore_dim"], int(140 * fade)),
+                            (4, 4, r * 2, ry * 2), 2)
+        surface.blit(pool, (zx - r - 4, zy - ry - 4))
+        if fade > 0.25:
+            _glow(surface, (zx, zy), int(r * 0.5), PALETTE["spore_dim"], int(40 * fade))
+
+
+def _draw_end(surface, boss, to_screen, time):
+    """The End: the player's tall broken echo in the Old Beginning's mask."""
+    e = boss.entity
+    if not e.alive:
+        return
+    _end_floor(surface, boss, to_screen)
+
+    sx, sy = to_screen(e.x, e.y, e.z)
+    f = e.facing
+    sil = PALETTE["silhouette"]
+    rim = PALETTE["rim"]
+    bone = PALETTE["bone"]
+    state = boss.state
+    t = boss.state_timer
+    pattern = boss.pattern
+    phase2 = boss.phase == 2
+    void_color = PALETTE["eyes_boss"] if phase2 else PALETTE["spore"]
+
+    def P(x, y):
+        return (int(sx + f * x), int(sy + y))
+
+    if state == "telegraph" and pattern == "void_roll":
+        crouch = min(1.0, t / max(0.001, boss._pattern_telegraph()))
+    elif state == "active" and pattern == "void_roll":
+        crouch = 1.0
+    else:
+        crouch = 0.0
+
+    breathe = math.sin(time * (3.0 if phase2 else 1.9)) * 2.0
+    bob = breathe * (1.0 - crouch) + crouch * 22.0
+    hip = P(0, 24 + bob * 0.4)
+    shoulder = P(0, -16 + bob)
+    head = P(2, -42 + bob)
+
+    # legs
+    if crouch > 0.6:
+        pygame.draw.lines(surface, sil, False, [hip, P(-14, 34), P(-20, 52)], 7)
+        pygame.draw.lines(surface, sil, False, [hip, P(10, 34), P(18, 52)], 7)
+    else:
+        pygame.draw.lines(surface, sil, False, [hip, P(-8, 26), P(-12, 54)], 6)
+        pygame.draw.lines(surface, sil, False, [hip, P(8, 26), P(12, 54)], 6)
+
+    # narrow torso with a hollow core
+    pygame.draw.polygon(surface, sil, [
+        P(-13, -20 + bob), P(13, -20 + bob), P(9, 24), P(-9, 24),
+    ])
+    pygame.draw.lines(surface, rim, False, [P(-12, -18 + bob), P(-8, 20)], 1)
+
+    # weapon arm (a cracked echo of the player's blade)
+    raise_amt = 0.0
+    swing_amt = 0.0
+    if state == "telegraph" and pattern == "phantom_heavy":
+        raise_amt = min(1.0, t / max(0.001, boss._pattern_telegraph()))
+    elif state == "active" and pattern == "phantom_heavy":
+        swing_amt = min(1.0, t / max(0.001, boss.b.slam_active))
+        raise_amt = 1.0 - swing_amt
+
+    if crouch < 0.5:
+        hand = P(12 - raise_amt * 16 + swing_amt * 22,
+                 -12 - raise_amt * 30 + swing_amt * 34 + breathe)
+        pygame.draw.lines(surface, sil, False, [shoulder, P(10, -10 + bob), hand], 5)
+        tip = (int(hand[0] + f * (34 - raise_amt * 8 + swing_amt * 10)),
+               int(hand[1] - 18 + raise_amt * 36 + swing_amt * 14))
+        pygame.draw.line(surface, bone, hand, tip, 2)
+        if state == "active" and pattern == "phantom_heavy":
+            _glow(surface, tip, 6, void_color, 120)
+        off_hand = P(-10, 8 + bob * 0.5)
+        pygame.draw.lines(surface, sil, False, [shoulder, P(-8, -4 + bob), off_hand], 4)
+
+    # head + the Old Beginning's bone mask
+    pygame.draw.circle(surface, sil, head, 10)
+    if phase2:
+        # the mask splits: Nothing stares through the crack
+        shift = 2 + int(2 * math.sin(time * 9.0))
+        left_mask = [(head[0] - shift + x, head[1] + y) for x, y in
+                     ((-7, -9), (0, -10), (0, 10), (-6, 8), (-9, 0))]
+        right_mask = [(head[0] + shift + x, head[1] + y) for x, y in
+                      ((1, -10), (7, -8), (8, 1), (5, 9), (1, 10))]
+        _glow(surface, head, 8, void_color, 140)
+        pygame.draw.line(surface, void_color, (head[0], head[1] - 9),
+                         (head[0], head[1] + 9), 2)
+        pygame.draw.polygon(surface, bone, left_mask)
+        pygame.draw.polygon(surface, bone, right_mask)
+    else:
+        mask = [(head[0] + x, head[1] + y) for x, y in
+                ((-8, -9), (6, -10), (9, -1), (5, 9), (-5, 9), (-9, 0))]
+        pygame.draw.polygon(surface, bone, mask)
+        pygame.draw.line(surface, PALETTE["flesh_dark"],
+                         (head[0] + 1, head[1] - 8), (head[0] - 1, head[1] + 8), 1)
+        eye = P(4, -43 + bob)
+        pygame.draw.circle(surface, PALETTE["flesh_dark"], eye, 2)
+        if state in ("telegraph", "active") and pattern == "void_volley":
+            charge = 1.0 if state == "active" else min(
+                1.0, t / max(0.001, boss._pattern_telegraph()))
+            _glow(surface, head, int(4 + charge * 8), void_color, 150)
+
+    if state == "stagger":
+        # the mask slips off-center when its poise breaks
+        pygame.draw.polygon(surface, bone, [
+            (head[0] - 6, head[1] - 8), (head[0] + 5, head[1] - 10),
+            (head[0] + 8, head[1] + 7), (head[0] - 4, head[1] + 9),
+        ], 1)
+
+    if state == "telegraph":
+        prog = min(1.0, t / max(0.001, boss._pattern_telegraph()))
+        _telegraph_ring(surface, (sx, sy), prog, PALETTE["telegraph"])
+    if state == "roar":
+        _glow(surface, head, int(10 + math.sin(t * 18) * 6), void_color, 140)
+    _shadow(surface, (sx, int(sy + e.half_h)), e.half_w * 0.8)
+
+
 # ====================================================================== misc
 
 def draw_projectile(surface: pygame.Surface, projectile, to_screen, time):
@@ -872,25 +1004,30 @@ def draw_checkpoint(surface: pygame.Surface, checkpoint, activated: bool,
 # ====================================================================== hub
 
 
-def draw_portal(surface: pygame.Surface, portal, to_screen, time: float) -> None:
+def draw_portal(surface: pygame.Surface, portal, to_screen, time: float,
+                locked: bool = False) -> None:
     """A return gate: two dark pillars, a lintel and a shimmering veil."""
     x, y = to_screen(portal.x, portal.y, 0.0)
     sil = PALETTE["silhouette"]
-    color = PALETTE["spore"]
+    color = PALETTE["spore_dim"] if locked else PALETTE["spore"]
     pulse = 0.5 + 0.5 * math.sin(time * 2.2 + portal.x * 0.01)
     top = y - 78
     base = y + 28
-    # veil between the pillars
-    veil = pygame.Surface((30, base - top), pygame.SRCALPHA)
-    pygame.draw.rect(veil, (*color, int(34 + 34 * pulse)), veil.get_rect(),
-                     border_radius=10)
-    surface.blit(veil, (x - 15, top))
+    if not locked:
+        veil = pygame.Surface((30, base - top), pygame.SRCALPHA)
+        pygame.draw.rect(veil, (*color, int(34 + 34 * pulse)), veil.get_rect(),
+                         border_radius=10)
+        surface.blit(veil, (x - 15, top))
     # pillars + lintel
     pygame.draw.rect(surface, sil, (x - 30, top, 12, base - top), border_radius=3)
     pygame.draw.rect(surface, sil, (x + 18, top, 12, base - top), border_radius=3)
     pygame.draw.rect(surface, sil, (x - 34, top - 12, 68, 14), border_radius=3)
     pygame.draw.line(surface, PALETTE["rim"], (x - 28, base - 4), (x - 20, top + 6), 2)
-    _glow(surface, (x, (top + base) // 2), int(10 + pulse * 6), color, 90)
+    if locked:
+        pygame.draw.line(surface, PALETTE["spore_dim"], (x - 22, top + 4),
+                         (x + 22, top + 4), 2)
+    else:
+        _glow(surface, (x, (top + base) // 2), int(10 + pulse * 6), color, 90)
     _shadow(surface, (x, base), 30)
 
 

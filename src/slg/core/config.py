@@ -346,6 +346,69 @@ class KeeperConfig(BossConfig):
 
 
 @dataclass(frozen=True)
+class EndConfig(BossConfig):
+    """The End: a broken double of the player wearing the Old Beginning's mask.
+
+    Its attacks temporarily erase the player's density; outside the void the
+    erased substance slowly returns on its own, and death or victory restores
+    all of it (Nothing cannot undo what already gained density).
+    """
+
+    max_hp: int = 520
+    move_speed: float = 165.0
+    phase2_at: float = 0.5
+    phase2_speed_mult: float = 1.3
+    phase2_telegraph_mult: float = 0.72
+    poise: float = 110.0
+    poise_regen: float = 26.0
+    stagger_time: float = 1.0
+    width: float = 64.0
+    height: float = 112.0
+    # phantom_heavy: a stiff, memorized heavy swing
+    slam_telegraph: float = 0.85
+    slam_active: float = 0.18
+    slam_recover: float = 0.95
+    slam_damage: int = 28
+    slam_range: float = 150.0
+    slam_speed_mult: float = 0.35
+    slam_knockback: float = 420.0
+    # void_roll: a dash that leaves pools of Nothing behind
+    sweep_telegraph: float = 0.55
+    sweep_active: float = 0.42
+    sweep_recover: float = 0.70
+    sweep_damage: int = 18
+    sweep_knockback: float = 300.0
+    roll_speed: float = 520.0
+    roll_zone_interval: float = 0.10
+    # void_volley: fans of hollow shards
+    volley_telegraph: float = 0.70
+    volley_recover: float = 0.90
+    volley_count: int = 3
+    volley_interval: float = 0.16
+    volley_damage: int = 12
+    volley_projectile_speed: float = 340.0
+    volley_spread: float = 0.22
+    idle_between_patterns: float = 0.65
+    # Nothing pools on the floor
+    void_zone_radius: float = 55.0
+    void_zone_life: float = 2.4
+    void_zone_damage: int = 8
+    void_zone_knockback: float = 160.0
+    zone_hit_cooldown: float = 0.60
+    zone_vertical_tolerance: float = 44.0
+    # temporary density erasure
+    erase_per_hit: float = 25.0
+    erase_per_shot: float = 15.0
+    erase_per_zone_tick: float = 15.0
+    erase_regen: float = 10.0          # substance/s restored while outside Nothing
+    # density mirror: a full player feeds it mass; a light one faces pure speed
+    mirror_hp_bonus: float = 0.30
+    mirror_speed_bonus: float = 0.20
+    mirror_telegraph_cut: float = 0.15
+    far_volley_mult: float = 1.8       # beyond this * slam_range it opens with a volley
+
+
+@dataclass(frozen=True)
 class HubConfig:
     """Hub interactions: the Three-Faced figure and its faces."""
 
@@ -424,6 +487,7 @@ class Config:
         mirror_telegraph_cut=0.20,
     ))
     keeper: KeeperConfig = field(default_factory=KeeperConfig)
+    end: EndConfig = field(default_factory=EndConfig)
     hub: HubConfig = field(default_factory=HubConfig)
 
     def with_overrides(self, **section_overrides) -> Config:

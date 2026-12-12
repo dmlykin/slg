@@ -118,13 +118,14 @@ class Trigger:
 
 @dataclass(frozen=True)
 class Portal:
-    """Return gate to the hub. x, y = center, like Checkpoint."""
+    """Return gate to the hub (or the End arena). x, y = center, like Checkpoint."""
 
     x: float
     y: float
     radius: float = 70.0
     name: str = "portal"
     target: str = "hub"
+    requires: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

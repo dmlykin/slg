@@ -116,7 +116,8 @@ class LevelSpec:
             boss_gate=Platform(**_rect(data["boss_gate"])) if "boss_gate" in data else None,
             portals=[
                 Portal(p["x"], p["y"], p.get("radius", 70.0),
-                       p.get("name", "portal"), p.get("target", "hub"))
+                       p.get("name", "portal"), p.get("target", "hub"),
+                       tuple(p.get("requires", ())))
                 for p in data.get("portals", [])
             ],
             figure=Figure(

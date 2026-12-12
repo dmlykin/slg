@@ -346,9 +346,48 @@ def make_manifestation() -> np.ndarray:
     return w * _env(len(t), 0.02, 0.5)
 
 
+def make_end_drone() -> np.ndarray:
+    """Beyond the last step: two low voices drifting a semitone apart.
+
+    Almost no air or percussion — just a slow beating hollow pad that fades
+    toward silence and returns, like a recording worn thin.
+    """
+    duration = 16.0
+    t = _t(duration)
+
+    def pad(freq: float, gain: float, phase: float) -> np.ndarray:
+        inst = freq * (1.0 + 0.002 * np.sin(2 * math.pi * 0.017 * t + phase))
+        ph = 2 * math.pi * np.cumsum(inst) / SAMPLE_RATE
+        swell = 0.25 + 0.75 * (0.5 + 0.5 * np.sin(2 * math.pi * 0.015 * t + phase * 1.7))
+        return gain * np.sin(ph) * swell
+
+    left = (pad(49.00, 0.28, 0.0) + pad(98.00, 0.08, 0.9)
+            + pad(146.83, 0.04, 2.1))
+    right = (pad(51.91, 0.26, 1.3) + pad(103.83, 0.07, 2.4)
+             + pad(146.83, 0.04, 3.0))
+
+    xf = int(SAMPLE_RATE * 0.6)
+    fade = np.linspace(0.0, 1.0, xf, dtype=np.float32)[:, None]
+    lr = np.stack((left, right), axis=1)
+    lr[:xf] = lr[:xf] * fade + lr[-xf:] * (1.0 - fade)
+    return lr[: int(SAMPLE_RATE * (duration - 0.6))]
+
+
+def make_erasure() -> np.ndarray:
+    """A short inward hiss as density is unravelled into Nothing."""
+    t = _t(0.45)
+    rng = np.random.default_rng(31)
+    noise = _lowpass(rng.random(len(t)).astype(np.float32) - 0.5, 90)
+    inst = 320.0 * np.exp(-t * 4.5) + 45.0
+    ph = 2 * math.pi * np.cumsum(inst) / SAMPLE_RATE
+    return (noise * 0.6 + np.sin(ph) * 0.35) * _env(len(t), 0.01, 0.25)
+
+
 DRONE_BUILDERS = {"swamp": make_drone, "glass": make_glass_drone,
-                  "well": make_well_drone, "sanctum": make_sanctum_drone}
-DRONE_VOLUME = {"swamp": 0.30, "glass": 0.12, "well": 0.16, "sanctum": 0.14}
+                  "well": make_well_drone, "sanctum": make_sanctum_drone,
+                  "end": make_end_drone}
+DRONE_VOLUME = {"swamp": 0.30, "glass": 0.12, "well": 0.16, "sanctum": 0.14,
+                "end": 0.14}
 
 
 # -------------------------------------------------------------------- system
@@ -395,6 +434,7 @@ class AudioSystem:
             "travel": make_travel,
             "tink": make_tink,
             "manifestation": make_manifestation,
+            "erasure": make_erasure,
         }
         for name, fn in builders.items():
             self.sounds[name] = pygame.sndarray.make_sound(_stereo(fn()))
@@ -434,10 +474,12 @@ class AudioSystem:
         bus.subscribe("travel", lambda target: self._play("travel", 0.8))
         bus.subscribe("manifestation_completed",
                       lambda manifestation, substance: self._play("manifestation", 0.85))
+        bus.subscribe("density_erased",
+                      lambda amount, erased, density: self._play("erasure", 0.55))
 
     def _on_entity_died(self, entity) -> None:
         if entity.kind == "player":
             self._play("death", 1.0)
-        elif entity.kind in ("boss", "blade", "prism", "keeper"):
+        elif entity.kind in ("boss", "blade", "prism", "keeper", "end"):
             self._play("roar", 1.0)
             self._play("death", 0.8)

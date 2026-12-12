@@ -53,6 +53,7 @@ class Projectile:
     life: float = 4.0
     alive: bool = True
     from_player: bool = False
+    erases_density: float = 0.0
 
     def aabb(self) -> tuple[float, float, float, float]:
         r = self.radius

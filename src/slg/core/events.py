@@ -24,6 +24,7 @@ EventHandler = Callable[..., None]
 #   "heal"                (entity, amount)
 #   "substance_gained"    (amount, substance, density)
 #   "substance_relieved"  (amount)
+#   "density_erased"      (amount, erased, density)
 #   "manifestation_completed" (manifestation, substance)
 #   "checkpoint"          (checkpoint)
 #   "respawn"             ()

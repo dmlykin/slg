@@ -12,6 +12,7 @@ from slg.core.boss import Boss
 from slg.core.combat import attack_hitbox_hits, publish_hit
 from slg.core.config import Config
 from slg.core.enemies import Crawler, Enemy, Orb, Projectile, Shard, Spitter
+from slg.core.end import EndBoss
 from slg.core.events import EventBus
 from slg.core.keeper import KeeperBoss
 from slg.core.level import BossSpawn, FaceSpawn, LevelSpec
@@ -26,7 +27,7 @@ def within_reach(ex: float, ey: float, x: float, y: float, radius: float,
     return abs(ex - x) <= radius and abs(ey - y) <= radius + vertical_pad
 
 
-_BOSS_KINDS = {"boss", "blade", "prism", "keeper"}
+_BOSS_KINDS = {"boss", "blade", "prism", "keeper", "end"}
 
 
 @dataclass
@@ -97,11 +98,17 @@ class Session:
 
     @property
     def hub_finale(self) -> bool:
-        """True when every face's target level is defeated (demo finished)."""
+        """True when every face's target level is defeated (the End gate opens)."""
         figure = self.spec.figure
         if figure is None or not figure.faces:
             return False
         return all(self.progress.is_defeated(f.target) for f in figure.faces)
+
+    def portal_state(self, portal) -> str:
+        """'available' when all required burdens are lifted, else 'locked'."""
+        if all(self.progress.is_defeated(req) for req in portal.requires):
+            return "available"
+        return "locked"
 
     # ------------------------------------------------------------------ spawning
 
@@ -117,6 +124,7 @@ class Session:
             "blade": self.cfg.blade,
             "prism": self.cfg.prism,
             "keeper": self.cfg.keeper,
+            "end": self.cfg.end,
         }.get(type_)
 
     def _spawn_initial(self) -> None:
@@ -131,7 +139,7 @@ class Session:
         for s in self._boss_spawns():
             if s.type not in _BOSS_KINDS:
                 raise ValueError(f"unknown boss type: {s.type}")
-            boss_cls = KeeperBoss if s.type == "keeper" else Boss
+            boss_cls = {"keeper": KeeperBoss, "end": EndBoss}.get(s.type, Boss)
             self.bosses.append(boss_cls(
                 self.world.spawn(x=s.x, y=s.y),
                 self.cfg, self.bus,
@@ -251,6 +259,7 @@ class Session:
                 and all(not b.entity.alive for b in self.bosses)):
             self.boss_defeated = True
             self._set_boss_gate(False)
+            self.player.recover_erased_substance()
             self.victory = True
             self.bus.publish("victory")
 
@@ -282,8 +291,9 @@ class Session:
             return
         for portal in self.spec.portals:
             if within_reach(e.x, e.y, portal.x, portal.y, portal.radius, pad):
-                self._restore_resources()
-                self.bus.publish("travel", target=portal.target)
+                if self.portal_state(portal) == "available":
+                    self._restore_resources()
+                    self.bus.publish("travel", target=portal.target)
                 return
         if self.spec.figure is not None:
             radius = self.cfg.hub.face_radius
@@ -438,6 +448,8 @@ class Session:
                                      e.left, e.top, e.width, e.height)
                     and self.player.take_hit(p.damage,
                                              self.cfg.combat.projectile_stagger_damage, None)):
+                if p.erases_density > 0.0:
+                    self.player.erase_substance(p.erases_density)
                 p.alive = False
                 self.projectiles.remove(p)
 

@@ -1,0 +1,30 @@
+{
+  "name": "Конец",
+  "theme": "end",
+  "bounds": [0, -400, 3200, 1400],
+  "player_spawn": [140, 592],
+  "platforms": [
+    { "x": 0, "y": 620, "w": 700, "h": 380, "organic": true },
+    { "x": 780, "y": 540, "w": 160, "h": 40, "organic": true },
+    { "x": 1020, "y": 620, "w": 380, "h": 380, "organic": true },
+    { "x": 1480, "y": 500, "w": 160, "h": 40, "organic": true },
+    { "x": 1720, "y": 620, "w": 1480, "h": 380, "organic": true },
+    { "x": 1960, "y": 470, "w": 180, "h": 30, "organic": true },
+    { "x": 2780, "y": 470, "w": 180, "h": 30, "organic": true }
+  ],
+  "kill_zones": [
+    { "x": 0, "y": 900, "w": 3200, "h": 400 }
+  ],
+  "checkpoints": [
+    { "x": 1240, "y": 592, "radius": 80, "name": "end_01" }
+  ],
+  "portals": [
+    { "x": 260, "y": 592, "radius": 70, "name": "back_04", "target": "hub" }
+  ],
+  "enemies": [],
+  "bosses": [
+    { "type": "end", "x": 2560, "y": 564 }
+  ],
+  "boss_trigger": { "x": 1800, "y": 400, "w": 120, "h": 220, "name": "arena" },
+  "boss_gate": { "x": 1720, "y": 320, "w": 36, "h": 300 }
+}

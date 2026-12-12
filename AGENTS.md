@@ -2,8 +2,9 @@
 
 ## Проект
 2D souls-like на pygame-ce: Python 3.12, src-layout, фиксированный шаг 60 Гц.
-Вся графика и звук процедурные — файлов ассетов нет. Три уровня: `swamp`,
-`glass`, `well`; боссы, редактор уровней, headless-тесты.
+Вся графика и звук процедурные — файлов ассетов нет. Боевые уровни: `swamp`,
+`glass`, `well` и финальная арена `end` (`level_04`); боссы, редактор уровней,
+headless-тесты.
 
 ## Команды
 | Задача | Команда |
@@ -48,6 +49,7 @@
 | `src/slg/core/enemies.py` | crawler/spitter/shard/orb, снаряды |
 | `src/slg/core/boss.py` | базовый босс: slam/sweep/volley, фазы, poise |
 | `src/slg/core/keeper.py` | Слепой смотритель: слух, эхо, падающие молнии |
+| `src/slg/core/end.py` | Конец: финальный босс, лужи Ничто, временное стирание плотности |
 | `src/slg/core/physics.py` | гравитация, AABB-коллизии, sharp-грани |
 | `src/slg/core/combat.py` | stamina, attack-фазы, hitbox, poise, i-frames |
 | `src/slg/core/level.py` | JSON -> `LevelSpec` |

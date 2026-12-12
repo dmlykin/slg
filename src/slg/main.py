@@ -19,17 +19,24 @@ from slg.render.renderer import Renderer
 from slg.render.terrain import TerrainRenderer
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
-LEVEL_KEYS = ["hub", "swamp", "glass", "well"]
+LEVEL_KEYS = ["hub", "swamp", "glass", "well", "end"]
 LEVELS = {key: DATA_DIR / f"level_0{i}.json" for i, key in enumerate(LEVEL_KEYS)}
 
 VICTORY_TEXT = {
     "swamp": ("СЕРДЦЕ УМОЛКЛО", "Мир дышит. Пока что."),
     "glass": ("СТЕКЛО МОЛЧИТ", "Пустыня остыла. Близнецы разбиты."),
-    "well": ("КОЛОДЕЦ УМОЛК", "Спуск окончен. Демо пройдено."),
+    "well": ("КОЛОДЕЦ УМОЛК", "Спуск окончен."),
+    "end": ("НИЧТО ОТСТУПИЛО", "Мир обрёл плотность. Возвращайся."),
 }
 VICTORY_HINT = "E — вернуться"
 HUB_FINALE_TEXT = ("СНЯТИЕ ТЯГОТ", "Все тяготы сняты. КОНЕЦ ДЕМО.",
                    "E — остаться в мире")
+HUB_GATE_TEXT = ("ПУТЬ К КОНЦУ ОТКРЫТ",
+                 "Все тяготы сняты. У правого края святилища ждёт разлом.",
+                 "E — идти")
+HUB_SAVED_TEXT = ("ВСЕ ТЯГОТЫ СНЯТЫ",
+                  "Мир обрёл плотность. Ему больше не нужны ни Старое начало, ни Конец.",
+                  "E — остаться в мире")
 HUB_KEY = "hub"
 
 
@@ -68,16 +75,17 @@ def load_level(index: int, progress: Progress,
     key = LEVEL_KEYS[index]
     spec = LevelSpec.load(LEVELS[key])
     session = Session(spec=spec, progress=progress)
+    finale_text = HUB_SAVED_TEXT if progress.is_defeated("end") else HUB_GATE_TEXT
     if key == HUB_KEY:
-        title, subtitle, hint = HUB_FINALE_TEXT
+        title, subtitle, hint = finale_text
     else:
         title, subtitle = VICTORY_TEXT[key]
         hint = VICTORY_HINT
     baked = bake_cache.get(key) if bake_cache is not None else None
     renderer = Renderer(session, victory_title=title, victory_subtitle=subtitle,
-                        victory_hint=hint, finale_title=HUB_FINALE_TEXT[0],
-                        finale_subtitle=HUB_FINALE_TEXT[1],
-                        finale_hint=HUB_FINALE_TEXT[2],
+                        victory_hint=hint, finale_title=finale_text[0],
+                        finale_subtitle=finale_text[1],
+                        finale_hint=finale_text[2],
                         background=baked[0] if baked else None,
                         terrain=baked[1] if baked else None)
     if bake_cache is not None and baked is None:

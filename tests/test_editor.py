@@ -30,7 +30,7 @@ def _copy_level(name: str, tmp_path: Path) -> Path:
 
 
 @pytest.mark.parametrize("name", ["level_00.json", "level_01.json", "level_02.json",
-                                  "level_03.json"])
+                                  "level_03.json", "level_04.json"])
 def test_format_level_roundtrip(name):
     data = _load_dict(name)
     text = format_level(data)
@@ -39,12 +39,14 @@ def test_format_level_roundtrip(name):
 
 
 def test_editor_opens_all_shipped_levels():
-    for name in ("level_00.json", "level_01.json", "level_02.json", "level_03.json"):
+    for name in ("level_00.json", "level_01.json", "level_02.json", "level_03.json",
+                 "level_04.json"):
         state = EditorState.load(DATA / name)
         assert state.rect_targets()
         assert state.point_targets()
         assert state.build_spec().name
         assert state.vertical is (name == "level_03.json")
+    assert state.build_spec().bosses[0].type == "end"
 
 
 def test_editor_keeps_hub_figure_and_portals(tmp_path):

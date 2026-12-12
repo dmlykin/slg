@@ -32,7 +32,7 @@ HANDLE_RADIUS = 9.0
 POINT_PICK_PAD = 5.0
 
 ENEMY_HALF_H = {"crawler": 15.0, "spitter": 20.0, "shard": 22.0, "orb": 17.0}
-BOSS_HALF_H = {"keeper": 68.0}
+BOSS_HALF_H = {"keeper": 68.0, "end": 56.0}
 BOSS_HALF_H_DEFAULT = 48.0
 LEGACY_BOSS_SIZE = (96.0, 120.0)
 
@@ -41,7 +41,7 @@ ITEM_ORDER = {
     "platforms": ("x", "y", "w", "h", "organic", "sharp"),
     "kill_zones": ("x", "y", "w", "h"),
     "checkpoints": ("x", "y", "radius", "name"),
-    "portals": ("x", "y", "radius", "name", "target"),
+    "portals": ("x", "y", "radius", "name", "target", "requires"),
     "enemies": ("type", "x", "y"),
     "bosses": ("type", "x", "y"),
     "boss_trigger": ("x", "y", "w", "h", "name"),
@@ -593,7 +593,7 @@ class LevelEditor:
     HELP = (
         "ЛКМ — выбрать/двигать · Shift+ЛКМ — платформа · ПКМ — удалить   "
         "1/2/3 — crawler/spitter/shard · 4 — чекпоинт · 5/6 — blade/prism · "
-        "9 — keeper boss · 0 — orb   "
+        "9 — keeper · F6 — Конец · 0 — orb   "
         "7 — trigger · 8 — gate · E — спавн игрока · N — organic · H — sharp   "
         "WASD/стрелки — камера · F2/Ctrl+S — сохранить · F5 — перезагрузить · Esc — выход"
     )
@@ -762,6 +762,8 @@ class LevelEditor:
             self.state.add_boss(kind, *pos, step=step)
         elif event.key == pygame.K_9:
             self.state.add_boss("keeper", *pos, step=step)
+        elif event.key == pygame.K_F6:
+            self.state.add_boss("end", *pos, step=step)
         elif event.key == pygame.K_7:
             self.state.set_trigger(*pos, step=step)
         elif event.key == pygame.K_8:

@@ -6,6 +6,7 @@
   "platforms": [
     { "x": 0, "y": 620, "w": 1600, "h": 260 },
     { "x": 0, "y": 500, "w": 120, "h": 120 },
+    { "x": 1240, "y": 500, "w": 160, "h": 120 },
     { "x": 1480, "y": 500, "w": 120, "h": 120 }
   ],
   "figure": {
@@ -17,5 +18,9 @@
       { "type": "herald", "x": 960, "y": 520, "target": "well", "requires": "glass" }
     ]
   },
-  "relief": { "x": 500, "y": 620, "radius": 50 }
+  "relief": { "x": 500, "y": 620, "radius": 50 },
+  "portals": [
+    { "x": 1320, "y": 472, "radius": 70, "name": "end_gate", "target": "end",
+      "requires": ["swamp", "glass", "well"] }
+  ]
 }

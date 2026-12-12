@@ -26,7 +26,7 @@ pygame (main.py)
 Session.update(fixed_dt, intents)          core, headless
   ├─ Player.update
   ├─ Enemy.update (crawler / spitter / shard / orb)
-  ├─ Boss.update (boss / blade / prism / keeper)
+  ├─ Boss.update (boss / blade / prism / keeper / end)
   ├─ projectiles, sharp edges, kill zones
   └─ EventBus.publish(...)
         │
@@ -125,8 +125,11 @@ Renderer.draw(surface)                     render, read-only
 - `manifestation`: один узел с `id`, `name`, `x/y`, `radius`, `cost` и списком
   `platforms`. До постройки платформы отсутствуют в `World.platforms`.
 - `boss` (legacy, один) и `bosses` (список) поддерживаются одновременно.
-- Допустимые типы боссов: `boss`, `blade`, `prism`, `keeper`
+- Допустимые типы боссов: `boss`, `blade`, `prism`, `keeper`, `end`
   (`_BOSS_KINDS` в `session.py`).
+- `portals`: необязательный список `requires` (ключи уровней) держит портал
+  запертым, пока все они не сняты (`Session.portal_state`). Так в хабе
+  открывается разлом `end_gate` к арене Конца (`level_04.json`, ключ `end`).
 - `boss_gate` добавляется в `world.platforms` при активации арены и снимается
   при победе или респавне.
 - Уровни зарегистрированы в `main.LEVEL_KEYS`/`main.LEVELS` (ключи
@@ -150,8 +153,10 @@ Renderer.draw(surface)                     render, read-only
   5. иначе — чекпоинт (прежняя логика).
    Поэтому одно нажатие всегда делает не больше одного действия.
 - `Session.hub_finale` — истина, когда все `face.target` уже в прогрессе.
-  Финал показывает тот же `victory_overlay`; хаб при этом остаётся играбельным
-  (победа `victory` тут не выставляется и симуляцию не морозит).
+  До победы над Концом оверлей объявляет открытие разлома к `end`; после
+  (`progress.is_defeated("end")`, `main.HUB_SAVED_TEXT`) — финал
+  «Все тяготы сняты». Хаб при этом остаётся играбельным (победа `victory` тут
+  не выставляется и симуляцию не морозит).
 - Сброс плотности у Жрицы: необязательный ключ `relief` уровня (`x/y` — центр,
   как портал) задаёт чашу у подножия статуи. Ритуал из пар нажатий: первое `E` —
   arm (подсказка-предупреждение), второе `E` снимает
@@ -181,7 +186,7 @@ facing, состояние на земле. Поведение живёт в к�
 
 - `Player` — FSM игрока.
 - `Crawler`, `Spitter`, `Shard`, `Orb` — враги.
-- `Boss`, `KeeperBoss` — боссы.
+- `Boss`, `KeeperBoss`, `EndBoss` — боссы.
 - `Projectile` — снаряд (данные + AABB).
 
 `World` хранит `entities`, `platforms`, `kill_zones`, `checkpoints`, `time`,
@@ -245,6 +250,18 @@ facing, состояние на земле. Поведение живёт в к�
   земле), `call_orbs` (падающие молнии + короткие электрические зоны).
 - Опасности (`OrbDrop`, `ShockZone`) принадлежат боссу; респавн создаёт босса
   заново и очищает арену.
+
+`EndBoss` (`end.py`) — Конец, финальный босс (`level_04.json`):
+
+- Паттерны-зеркала арсенала игрока: `phantom_heavy` (медленный тяжёлый удар),
+  `void_roll` (рывок сквозь игрока, оставляющий лужи `VoidZone` на полу),
+  `void_volley` (веер снарядов с `Projectile.erases_density`).
+- Попадания и лужи вызывают `player.erase_substance(...)`, увеличивая
+  `Player.erased_substance` (временно снижает `effective_substance`, урон и
+  максимальное HP). Вне луж плотность сама восстанавливается (`erase_regen`);
+  респавн и победа возвращают её целиком. `Progress.substance` не меняется.
+- Лужи `VoidZone` принадлежат боссу; перекат с i-frames защищает от их урона
+  и стирания. На `phase2_at` маска Конца раскалывается.
 
 ## Плотность бытия
 
@@ -327,6 +344,7 @@ crawler/spitter/shard; orb и боссы не дают). Субстанция �
 | `heal` | `entity, amount` |
 | `substance_gained` | `amount, substance, density` |
 | `substance_relieved` | `amount` |
+| `density_erased` | `amount, erased, density` |
 | `manifestation_completed` | `manifestation, substance` |
 | `checkpoint` | `checkpoint` |
 | `respawn` | — |

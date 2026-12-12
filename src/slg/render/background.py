@@ -99,6 +99,13 @@ class Background:
             (0.38, "layer_near", 0.66, 44, True, -0.05),
             (0.62, "layer_nearest", 0.68, 34, False, 0.06),
         ),
+        # The End: sparse, thinning shreds dissolving upward into nothing.
+        "end": (
+            (0.08, "layer_far", 0.66, 64, False, -0.34),
+            (0.20, "layer_mid", 0.69, 48, True, -0.24),
+            (0.38, "layer_near", 0.71, 38, True, -0.14),
+            (0.62, "layer_nearest", 0.74, 30, False, -0.04),
+        ),
     }
 
     # Vertical levels (a well shaft): horizontal rock strata instead of

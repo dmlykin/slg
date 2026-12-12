@@ -7,6 +7,8 @@ import numpy as np
 from slg.audio import (
     SAMPLE_RATE,
     make_drone,
+    make_end_drone,
+    make_erasure,
     make_glass_drone,
     make_manifestation,
     make_tink,
@@ -67,3 +69,19 @@ def test_well_drone_is_subterranean():
     high_ratio = float(spectrum[freqs > 3000.0].sum() / spectrum.sum())
     assert centroid < 600.0, centroid
     assert high_ratio < 0.05, high_ratio
+
+
+def test_end_drone_is_a_valid_dark_loop():
+    buf = make_end_drone()
+    _check(buf)
+    mono = buf.mean(axis=1)
+    spectrum = np.abs(np.fft.rfft(mono))
+    freqs = np.fft.rfftfreq(len(mono), 1.0 / SAMPLE_RATE)
+    centroid = float((spectrum * freqs).sum() / spectrum.sum())
+    assert centroid < 300.0, centroid
+
+
+def test_erasure_is_a_short_noise_burst():
+    buf = make_erasure()
+    _check(buf)
+    assert buf.size <= SAMPLE_RATE
