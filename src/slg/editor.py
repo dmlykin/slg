@@ -261,7 +261,8 @@ class EditorState:
         return [
             Platform(x=float(p["x"]), y=float(p["y"]), width=float(p["w"]),
                      height=float(p["h"]), organic=bool(p.get("organic", True)),
-                     sharp=bool(p.get("sharp", False)))
+                     sharp=bool(p.get("sharp", False)),
+                     texture=p.get("texture"))
             for p in self.platforms
         ]
 
@@ -609,7 +610,8 @@ class LevelEditor:
         self.small = _font(16)
         set_theme(self.state.theme)  # palette must be live before baking
         self.background = Background(self.state.bounds, theme=self.state.theme,
-                                     vertical=self.state.vertical)
+                                     vertical=self.state.vertical,
+                                     image=self.state.data.get("background"))
         self.terrain = TerrainRenderer(self.state.platform_objects())
         self.message = ""
         self.message_timer = 0.0
@@ -730,7 +732,8 @@ class LevelEditor:
             self.state = EditorState.load(self.path)
             self.cam.bounds = self.state.bounds
             self.background = Background(self.state.bounds, theme=self.state.theme,
-                                         vertical=self.state.vertical)
+                                         vertical=self.state.vertical,
+                                         image=self.state.data.get("background"))
             self._rebake()
             self._notify("перезагружено с диска")
         elif event.key in (pygame.K_F2,) or (

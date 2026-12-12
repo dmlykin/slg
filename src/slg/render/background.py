@@ -13,6 +13,7 @@ import pygame
 
 from slg.render.camera import SCREEN_H, SCREEN_W, SideProjection
 from slg.render.palette import PALETTE
+from slg.render.sprites import image_or_placeholder
 
 
 def value_noise(width: int, height: int, freq: int, rng: np.random.Generator) -> np.ndarray:
@@ -119,13 +120,24 @@ class Background:
 
     def __init__(self, bounds: tuple[float, float, float, float],
                  rng_seed: int = 1337, theme: str = "swamp",
-                 vertical: bool = False) -> None:
+                 vertical: bool = False, image: str | None = None) -> None:
         rng = np.random.default_rng(rng_seed)
         _left, _top, width, _h = bounds
         self.vertical = vertical
         self._sky = self._bake_sky()
         self._layers: list[tuple[float, pygame.Surface, int]] = []
         self._vertical_layers: list[tuple[float, pygame.Surface]] = []
+        if image is not None:
+            # A single authored backdrop replaces the procedural silhouettes.
+            # The image is one flat plane at a fixed parallax factor.
+            if vertical:
+                surf = image_or_placeholder(image, (SCREEN_W, SCREEN_H))
+                self._vertical_layers.append((0.30, surf))
+            else:
+                layer_w = int(0.30 * (width - SCREEN_W / 2.0)) + SCREEN_W + 64
+                surf = image_or_placeholder(image, (layer_w, SCREEN_H))
+                self._layers.append((0.30, surf, layer_w))
+            return
         if vertical:
             # Do not bake the whole shaft: a single screen-sized strata tile
             # per layer is tiled vertically with parallax.

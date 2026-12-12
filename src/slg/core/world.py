@@ -71,6 +71,7 @@ class Platform:
     height: float
     organic: bool = True
     sharp: bool = False
+    texture: str | None = None   # optional art file from data/art/
 
     @property
     def left(self) -> float:

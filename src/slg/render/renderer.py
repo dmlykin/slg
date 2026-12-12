@@ -25,6 +25,7 @@ from slg.render.characters import (
 from slg.render.hud import Hud
 from slg.render.palette import current_theme, set_theme
 from slg.render.particles import Particles
+from slg.render.sprites import draw_entity_sprite
 from slg.render.terrain import TerrainRenderer
 
 FACE_PROMPTS = {
@@ -58,7 +59,8 @@ class Renderer:
             vertical_bias=100.0 if session.spec.vertical else -60.0,
         )
         self.background = background if background is not None else Background(
-            session.world.bounds, theme=session.spec.theme, vertical=session.spec.vertical
+            session.world.bounds, theme=session.spec.theme,
+            vertical=session.spec.vertical, image=session.spec.background,
         )
         self.terrain = terrain if terrain is not None else TerrainRenderer(session.spec.platforms)
         manifestation = session.spec.manifestation
@@ -76,6 +78,7 @@ class Renderer:
         self.finale_subtitle = finale_subtitle
         self.finale_hint = finale_hint
         self._subscribe(session.bus)
+        self._sprites = session.spec.sprites  # entity kind -> art file
         spawn = session.player.entity
         self.projection.snap_to(spawn.x, spawn.y)  # type: ignore[attr-defined]
         self._checkpoint_near = False
@@ -196,7 +199,10 @@ class Renderer:
 
         for enemy in session.enemies:
             if enemy.entity.alive:
-                if enemy.entity.kind == "crawler":
+                if enemy.entity.kind in self._sprites:
+                    draw_entity_sprite(surface, enemy.entity, to_screen,
+                                       self._sprites[enemy.entity.kind])
+                elif enemy.entity.kind == "crawler":
                     draw_crawler(surface, enemy, to_screen, session.world.time)
                 elif enemy.entity.kind == "spitter":
                     draw_spitter(surface, enemy, to_screen, session.world.time)
@@ -206,13 +212,22 @@ class Renderer:
                     draw_shard(surface, enemy, to_screen, session.world.time)
         for boss in session.bosses:
             if boss.entity.alive:
-                draw_boss(surface, boss, to_screen, session.world.time)
+                if boss.entity.kind in self._sprites:
+                    draw_entity_sprite(surface, boss.entity, to_screen,
+                                       self._sprites[boss.entity.kind])
+                else:
+                    draw_boss(surface, boss, to_screen, session.world.time)
         for projectile in session.projectiles:
             draw_projectile(surface, projectile, to_screen, session.world.time)
         if any(b.kind == "keeper" and b.entity.alive and b.state != "dormant"
                for b in session.bosses):
             draw_noise_ring(surface, session.player, to_screen)
-        draw_player(surface, session.player, to_screen, session.world.time)
+        player_entity = session.player.entity
+        if player_entity.alive and player_entity.kind in self._sprites:
+            draw_entity_sprite(surface, player_entity, to_screen,
+                               self._sprites[player_entity.kind])
+        else:
+            draw_player(surface, session.player, to_screen, session.world.time)
 
         self.particles.draw(surface, to_screen)
 

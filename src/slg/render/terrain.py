@@ -12,6 +12,7 @@ import pygame
 
 from slg.core.world import Platform
 from slg.render.palette import PALETTE
+from slg.render.sprites import image_or_placeholder
 
 _PAD = 28
 
@@ -33,6 +34,8 @@ class TerrainRenderer:
         ]
 
     def _bake_platform(self, p: Platform) -> tuple[pygame.Surface, tuple[int, int]]:
+        if p.texture is not None:
+            return self._bake_textured(p)
         if not p.organic:
             return self._bake_glass(p)
         rng = self._rng
@@ -103,6 +106,19 @@ class TerrainRenderer:
             pygame.draw.circle(surf, PALETTE["spore_dim"],
                                (int(x + sway), int(y0 + length)), 2)
 
+        return surf, (int(p.x) - _PAD, int(p.y) - _PAD)
+
+    def _bake_textured(self, p: Platform) -> tuple[pygame.Surface, tuple[int, int]]:
+        """Authored texture stretched over the AABB; sharp edges keep the warning."""
+        surf = pygame.Surface(
+            (int(p.width) + _PAD * 2, int(p.height) + _PAD), pygame.SRCALPHA)
+        tex = image_or_placeholder(p.texture or "", (int(p.width), int(p.height)))
+        surf.blit(tex, (_PAD, _PAD))
+        if p.sharp:
+            top, bottom = _PAD + 6, _PAD + int(p.height) - 6
+            pygame.draw.line(surf, PALETTE["spore"], (_PAD + 1, top), (_PAD + 1, bottom), 3)
+            pygame.draw.line(surf, PALETTE["spore"], (_PAD + int(p.width) - 1, top),
+                             (_PAD + int(p.width) - 1, bottom), 3)
         return surf, (int(p.x) - _PAD, int(p.y) - _PAD)
 
     def _bake_glass(self, p: Platform) -> tuple[pygame.Surface, tuple[int, int]]:

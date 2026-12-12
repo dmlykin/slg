@@ -74,6 +74,8 @@ class LevelSpec:
     player_spawn: tuple[float, float]
     theme: str = "swamp"
     vertical: bool = False
+    background: str | None = None          # optional art file from data/art/
+    sprites: dict[str, str] = field(default_factory=dict)  # entity kind -> art file
     platforms: list[Platform] = field(default_factory=list)
     kill_zones: list[KillZone] = field(default_factory=list)
     checkpoints: list[Checkpoint] = field(default_factory=list)
@@ -96,6 +98,8 @@ class LevelSpec:
             player_spawn=tuple(data["player_spawn"]),
             theme=data.get("theme", "swamp"),
             vertical=bool(data.get("vertical", False)),
+            background=data.get("background"),
+            sprites=dict(data.get("sprites", {})),
             platforms=[
                 Platform(**_rect(p)) for p in data.get("platforms", [])
             ],
