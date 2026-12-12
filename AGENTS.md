@@ -43,7 +43,7 @@ headless-тесты.
 ## Карта кода
 | Файл | Ответственность |
 |---|---|
-| `src/slg/main.py` | окно, ввод, fixed-timestep цикл, `--level/--debug/--edit` |
+| `src/slg/main.py` | окно, ввод, главное меню (`core/menu.py`, `render/menu.py`), fixed-timestep цикл, `--level/--debug/--edit` |
 | `src/slg/core/session.py` | оркестратор: спавн, респавн, победа, связывание систем |
 | `src/slg/core/player.py` | FSM игрока, шум, ресурсы |
 | `src/slg/core/enemies.py` | crawler/spitter/shard/orb, снаряды |

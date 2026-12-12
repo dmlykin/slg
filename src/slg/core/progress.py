@@ -2,7 +2,7 @@
 
 Headless data + JSON file IO, no pygame. main.py loads it on start, marks a
 level defeated on "victory" and saves; the hub Session reads it to decide
-which faces of the Three-Faced figure are awake.
+which masks of the Three-Faced priestess are awake.
 """
 
 from __future__ import annotations
@@ -21,6 +21,18 @@ def default_progress_path() -> Path:
     if override:
         return Path(override)
     return Path.home() / ".local" / "share" / "slg" / "progress.json"
+
+
+def save_exists(path: str | Path | None = None) -> bool:
+    """True when a saved progress file is present on disk."""
+    target = Path(path) if path is not None else default_progress_path()
+    return target.is_file()
+
+
+def delete_progress(path: str | Path | None = None) -> None:
+    """Remove the saved progress file if it exists."""
+    target = Path(path) if path is not None else default_progress_path()
+    target.unlink(missing_ok=True)
 
 
 @dataclass(frozen=True)

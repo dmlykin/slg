@@ -10,11 +10,18 @@ import pygame
 
 from slg.audio import AudioSystem
 from slg.core.level import LevelSpec
+from slg.core.menu import (
+    ACTION_NEW_GAME,
+    ACTION_NONE,
+    ACTION_QUIT,
+    MainMenu,
+)
 from slg.core.player import InputIntents
-from slg.core.progress import Progress
+from slg.core.progress import Progress, save_exists
 from slg.core.session import Session
 from slg.render.background import Background
 from slg.render.camera import SCREEN_H, SCREEN_W
+from slg.render.menu import MenuRenderer
 from slg.render.renderer import Renderer
 from slg.render.terrain import TerrainRenderer
 
@@ -55,8 +62,8 @@ def _consume_one_shots(intents: InputIntents) -> None:
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="slg", description="Gibnushchiy mir")
-    parser.add_argument("--level", type=int, default=0, metavar="N",
-                        help=f"start at level N (0..{len(LEVEL_KEYS) - 1}); 0 is the hub")
+    parser.add_argument("--level", type=int, default=None, metavar="N",
+                        help=f"start at level N (0..{len(LEVEL_KEYS) - 1}), skipping the menu; 0 is the hub")
     parser.add_argument("--debug", action="store_true",
                         help="PageDown/PageUp switch levels at any time")
     parser.add_argument("--edit", action="store_true",
@@ -114,18 +121,79 @@ def advance_fixed_steps(session: Session, intents: InputIntents,
     return accumulator, stepped
 
 
+def _run_menu(screen: pygame.Surface, clock: pygame.time.Clock,
+              renderer: MenuRenderer, menu: MainMenu,
+              progress: Progress) -> tuple[str, Progress]:
+    """Run the main-menu loop until an action is chosen or the window closes."""
+    start_ticks = pygame.time.get_ticks()
+    while True:
+        clock.tick(60)
+        action = ACTION_NONE
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return ACTION_QUIT, progress
+            if event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_UP, pygame.K_w):
+                    menu.move(-1)
+                elif event.key in (pygame.K_DOWN, pygame.K_s):
+                    menu.move(1)
+                elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER,
+                                   pygame.K_SPACE, pygame.K_e):
+                    action = menu.activate()
+                elif event.key == pygame.K_ESCAPE:
+                    menu.back()
+            elif event.type == pygame.MOUSEMOTION:
+                if menu.confirming is not None:
+                    choice = renderer.confirm_at(event.pos)
+                    if choice is not None:
+                        menu.confirm_selected = choice
+                else:
+                    item = renderer.item_at(event.pos)
+                    if item is not None:
+                        menu.hover(item)
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if menu.confirming is not None:
+                    choice = renderer.confirm_at(event.pos)
+                    if choice is not None:
+                        menu.confirm_selected = choice
+                        action = menu.activate()
+                else:
+                    item = renderer.item_at(event.pos)
+                    if item is not None:
+                        menu.hover(item)
+                        action = menu.activate()
+            if action != ACTION_NONE:
+                break
+        if action != ACTION_NONE:
+            if action == ACTION_NEW_GAME:
+                progress = Progress()
+            return action, progress
+
+        elapsed = (pygame.time.get_ticks() - start_ticks) / 1000.0
+        renderer.draw(screen, menu, progress, elapsed)
+        pygame.display.flip()
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    level_index = _clamp_level(args.level)
+    start_index = _clamp_level(args.level) if args.level is not None else None
     if args.edit:
         from slg.editor import run_editor
 
-        return run_editor(LEVELS[LEVEL_KEYS[level_index]])
+        return run_editor(LEVELS[LEVEL_KEYS[start_index or 0]])
     pygame.init()
     screen = pygame.display.set_mode((SCREEN_W, SCREEN_H))
     clock = pygame.time.Clock()
 
     progress = Progress.load()
+    if start_index is None:
+        menu = MainMenu(has_save=save_exists())
+        action, progress = _run_menu(screen, clock, MenuRenderer(), menu, progress)
+        if action == ACTION_QUIT:
+            pygame.quit()
+            return 0
+        start_index = 0
+    level_index = start_index
     travel_requests: list[str] = []
     bake_cache: dict[str, tuple[Background, TerrainRenderer]] = {}
 

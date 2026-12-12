@@ -42,6 +42,11 @@ Renderer.draw(surface)                     render, read-only
 
 ### Главный цикл (`src/slg/main.py`)
 
+- Запуск без `--level` открывает главное меню (`_run_menu`): состояние живёт в
+  `core/menu.py` (`MainMenu`), отрисовка — в `render/menu.py` (`MenuRenderer`,
+  запечённый фон `sanctum` и кешированные подписи). «Новая игра» и «Удалить
+  сохранение» требуют подтверждения, если файл прогресса есть; после выбора
+  загружается хаб (`level_index = 0`). `--level N` пропускает меню.
 - `pygame` накапливает время; симуляция идёт целыми шагами `1/60`, рендер —
   каждый кадр.
 - `advance_fixed_steps` прогоняет целые шаги; одноразовые нажатия
@@ -120,7 +125,8 @@ Renderer.draw(surface)                     render, read-only
 - `theme`: `swamp` | `glass` | `well` | `sanctum`.
 - `vertical`: включает вертикальную камеру и фон.
 - `portals`: обратные врата в хаб (`target` — ключ уровня) у старта уровней.
-- `figure`: Трёхликая в хабе; `faces` — зоны взаимодействия с `target` и
+- `figure`: Трёхликая Жрица в хабе (одна фигура, три маски на нимбе);
+  `faces` — зоны взаимодействия с `target` и
   необязательным `requires` (ключ уровня, который надо снять первым).
 - `manifestation`: один узел с `id`, `name`, `x/y`, `radius`, `cost` и списком
   `platforms`. До постройки платформы отсутствуют в `World.platforms`.
@@ -171,7 +177,8 @@ Renderer.draw(surface)                     render, read-only
 - `Progress` (`core/progress.py`) — frozenset снятых тягот, субстанция, вклады
   Жрице, набор `manifested` и JSON-IO: `SLG_PROGRESS_PATH` → иначе
   `~/.local/share/slg/progress.json`, запись атомарная (tmp + `os.replace`),
-  битый файл читается как пустой.
+  битый файл читается как пустой. Наличие сохранения для меню проверяет
+  `save_exists()`, удаляет — `delete_progress()`.
 - `main.py`: `Progress.load()` на старте, подписка на `"victory"` помечает
   текущий ключ и сохраняет; `"manifestation_completed"` сохраняет постройку и
   остаток субстанции. После победы `E` ведёт в хаб. Уровни при повторном входе
