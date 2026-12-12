@@ -17,6 +17,19 @@ class EnemySpawn:
 
 
 @dataclass(frozen=True)
+class Manifestation:
+    """A density-paid fragment whose platforms enter physics when manifested."""
+
+    id: str
+    name: str
+    x: float
+    y: float
+    radius: float = 70.0
+    cost: float = 0.0
+    platforms: list[Platform] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
 class BossSpawn:
     x: float
     y: float
@@ -42,6 +55,18 @@ def _rect(d: dict) -> dict:
     return out
 
 
+def _manifestation(d: dict) -> Manifestation:
+    return Manifestation(
+        id=d["id"],
+        name=d["name"],
+        x=d["x"],
+        y=d["y"],
+        radius=d.get("radius", 70.0),
+        cost=d.get("cost", 0.0),
+        platforms=[Platform(**_rect(p)) for p in d.get("platforms", [])],
+    )
+
+
 @dataclass
 class LevelSpec:
     name: str
@@ -60,6 +85,7 @@ class LevelSpec:
     portals: list[Portal] = field(default_factory=list)
     figure: Figure | None = None
     relief: Relief | None = None
+    manifestation: Manifestation | None = None
 
     @staticmethod
     def from_dict(data: dict) -> LevelSpec:
@@ -104,6 +130,8 @@ class LevelSpec:
                 data["relief"]["x"], data["relief"]["y"],
                 data["relief"].get("radius", 50.0),
             ) if "relief" in data else None,
+            manifestation=_manifestation(data["manifestation"])
+            if "manifestation" in data else None,
         )
 
     @staticmethod

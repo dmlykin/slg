@@ -301,8 +301,8 @@ def test_level_03_loads():
     assert {c.name for c in spec.checkpoints} == {"well_01", "well_02", "well_03"}
     assert spec.boss_trigger is not None
     assert spec.boss_gate is not None
-    assert len(spec.kill_zones) == 1
-    assert len(spec.platforms) == 10
+    assert len(spec.kill_zones) == 2
+    assert len(spec.platforms) == 11
     assert all(p.organic for p in spec.platforms)
     assert not any(p.sharp for p in spec.platforms)
     assert {e.type for e in spec.enemies} == {"crawler", "spitter", "orb"}

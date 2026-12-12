@@ -8,6 +8,7 @@ from slg.audio import (
     SAMPLE_RATE,
     make_drone,
     make_glass_drone,
+    make_manifestation,
     make_tink,
     make_well_drone,
 )
@@ -28,6 +29,12 @@ def test_tink_is_a_short_chime():
     buf = make_tink()
     _check(buf)
     assert buf.size <= SAMPLE_RATE
+
+
+def test_manifestation_is_a_short_rising_chord():
+    buf = make_manifestation()
+    _check(buf)
+    assert buf.size <= 2 * SAMPLE_RATE
 
 
 def test_swamp_drone_is_a_valid_loop():

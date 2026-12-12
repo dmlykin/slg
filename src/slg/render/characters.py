@@ -915,6 +915,28 @@ def draw_relief(surface: pygame.Surface, relief, armed: bool, to_screen,
         pygame.draw.ellipse(surface, color, rect, 2)
 
 
+def draw_manifestation(surface: pygame.Surface, manifestation, completed: bool,
+                       armed: bool, to_screen, time: float) -> None:
+    """Ghost geometry before construction and a small anchor afterwards."""
+    x, y = to_screen(manifestation.x, manifestation.y, 0.0)
+    color = PALETTE["spore"]
+    pulse = 0.5 + 0.5 * math.sin(time * (3.0 if armed else 1.4))
+    if not completed:
+        outline = PALETTE["heal_glow"] if armed else PALETTE["spore_dim"]
+        for platform in manifestation.platforms:
+            sx, sy = to_screen(platform.x, platform.y, 0.0)
+            rect = pygame.Rect(int(sx), int(sy), int(platform.width), int(platform.height))
+            pygame.draw.rect(surface, outline, rect, 2)
+            pygame.draw.line(surface, color, (rect.left, rect.top),
+                             (rect.right, rect.top), 1)
+        _glow(surface, (x, y - 12), int(5 + pulse * 6), color, 120)
+        pygame.draw.circle(surface, color, (x, y - 12), int(4 + pulse * 3), 1)
+        return
+    pygame.draw.line(surface, PALETTE["rim"], (x, y + 22), (x, y - 14), 3)
+    pygame.draw.polygon(surface, color, [(x, y - 24), (x + 7, y - 14),
+                                         (x, y - 5), (x - 7, y - 14)], 1)
+
+
 def draw_figure(surface: pygame.Surface, figure, face_states, to_screen,
                 time: float) -> None:
     """The Three-Faced: a tall robed figure whose faces are doors to the levels.

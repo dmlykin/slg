@@ -148,7 +148,7 @@ def test_editor_save_and_reload_well_keeps_vertical(tmp_path):
     state = EditorState.load(path)
     assert state.vertical is True
     assert state.theme == "well"
-    sel = state.add_boss("keeper", 500.0, 4600.0)
+    sel = state.add_boss("keeper", 1000.0, 4600.0)
     assert state.bosses[sel.index]["y"] == 4582.0
     assert "сохранено" in state.save()
 

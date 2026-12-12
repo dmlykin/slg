@@ -142,6 +142,14 @@ def main(argv: list[str] | None = None) -> int:
 
         session.bus.subscribe("substance_relieved", on_substance_relieved)
 
+        def on_manifestation_completed(manifestation, substance: float) -> None:
+            nonlocal progress
+            progress = (progress.mark_manifested(manifestation.id)
+                        .with_substance(substance))
+            progress.save()
+
+        session.bus.subscribe("manifestation_completed", on_manifestation_completed)
+
     session, renderer, audio = load_level(level_index, progress, bake_cache)
     wire(session, LEVEL_KEYS[level_index])
     audio.set_ambient(True)

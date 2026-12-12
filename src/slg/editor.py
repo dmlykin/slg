@@ -49,10 +49,11 @@ ITEM_ORDER = {
     "boss": ("type", "x", "y"),
     "figure": ("x", "y", "faces"),
     "faces": ("type", "x", "y", "target", "requires"),
+    "manifestation": ("id", "name", "x", "y", "radius", "cost", "platforms"),
 }
 TOP_ORDER = ("name", "theme", "vertical", "bounds", "player_spawn", "platforms",
              "kill_zones", "checkpoints", "portals", "figure", "relief", "enemies",
-             "boss", "bosses", "boss_trigger", "boss_gate")
+             "manifestation", "boss", "bosses", "boss_trigger", "boss_gate")
 
 COL_GRID = (44, 48, 58)
 COL_SELECT = (120, 236, 255)

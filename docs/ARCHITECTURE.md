@@ -61,9 +61,10 @@ Renderer.draw(surface)                     render, read-only
 3. Если игрок мёртв — тикает `death_timer`, через `player.death_respawn_delay`
    (`1.6` с) вызывается `respawn_everything()`, обновляются снаряды, выход.
 4. Единый обработчик `E` (`_check_interactions`), строгий приоритет на одно
-   нажатие: финал хаба → портал → лик фигуры → чаша сброса → чекпоинт; затем
-   `boss_trigger`. Перед ним каждый тик `_update_relief_state` дизармит
-   подтверждение сброса, если игрок вышел из зоны.
+   нажатие: финал хаба → портал → лик фигуры → чаша сброса → проявление →
+   чекпоинт; затем `boss_trigger`. Перед ним каждый тик
+   `_update_relief_state` и `_update_manifestation_state` дизармят незавершённые
+   подтверждения, если игрок вышел из зоны или погиб.
 5. `player.update`.
 6. Урон от острых граней (`touching_sharp_side`).
 7. Враги; упавшие ниже `bounds` помечаются мёртвыми.
@@ -121,6 +122,8 @@ Renderer.draw(surface)                     render, read-only
 - `portals`: обратные врата в хаб (`target` — ключ уровня) у старта уровней.
 - `figure`: Трёхликая в хабе; `faces` — зоны взаимодействия с `target` и
   необязательным `requires` (ключ уровня, который надо снять первым).
+- `manifestation`: один узел с `id`, `name`, `x/y`, `radius`, `cost` и списком
+  `platforms`. До постройки платформы отсутствуют в `World.platforms`.
 - `boss` (legacy, один) и `bosses` (список) поддерживаются одновременно.
 - Допустимые типы боссов: `boss`, `blade`, `prism`, `keeper`
   (`_BOSS_KINDS` в `session.py`).
@@ -160,12 +163,14 @@ Renderer.draw(surface)                     render, read-only
   без нажатия `E` рано выходит). В зоне с `substance == 0` — провал дальше по
   цепочке (no-op). Зона не перекрывается с зонами ликов; при перекрытии
   (если дизайнер подвинет чашу) порядок цепочки отдаёт победу путешествию.
-- `Progress` (`core/progress.py`) — frozenset снятых тягот и JSON-IO:
-  `SLG_PROGRESS_PATH` → иначе `~/.local/share/slg/progress.json`, запись
-  атомарная (tmp + `os.replace`), битый файл читается как пустой.
+- `Progress` (`core/progress.py`) — frozenset снятых тягот, субстанция, вклады
+  Жрице, набор `manifested` и JSON-IO: `SLG_PROGRESS_PATH` → иначе
+  `~/.local/share/slg/progress.json`, запись атомарная (tmp + `os.replace`),
+  битый файл читается как пустой.
 - `main.py`: `Progress.load()` на старте, подписка на `"victory"` помечает
-  текущий ключ и сохраняет; после победы `E` ведёт в хаб. Уровни при повторном
-  входе создают врагов и боссов заново.
+  текущий ключ и сохраняет; `"manifestation_completed"` сохраняет постройку и
+  остаток субстанции. После победы `E` ведёт в хаб. Уровни при повторном входе
+  создают врагов и боссов заново.
 - `load_level` создаёт новый `Session` со своим `EventBus`, поэтому
   подписки на `"travel"`/`"victory"` делаются после каждой смены уровня.
 
@@ -266,6 +271,26 @@ crawler/spitter/shard; orb и боссы не дают). Субстанция �
 - Событие `substance_gained(amount, substance, density)` летит в шину для
   будущих частиц/звука; в MVP реагирует только полоска в HUD.
 
+### Проявления уровней
+
+В каждом боевом уровне (`swamp`, `glass`, `well`) один `manifestation` открывает
+основной путь к боссу. В хабе таких узлов нет.
+
+- До постройки `World.platforms` содержит только статическую геометрию уровня,
+  а рендер рисует контур `manifestation.platforms`. Разрывы шире прыжка и
+  переката, поэтому физика сама блокирует маршрут без дополнительного гейта
+  босса.
+- Первое `E` в радиусе узла при достаточной личной субстанции включает
+  `manifestation_armed`; второе списывает `cost` через `set_substance`, добавляет
+  платформы и выставляет `manifestation_completed`.
+- Core публикует `manifestation_completed(manifestation, substance)`. `main`
+  записывает `manifestation.id` в `Progress.manifested` и сохраняет остаток
+  субстанции. Render играет процедурный звук, частицы и временную подпись.
+- При респавне платформы и отметка остаются. Новый `Session` добавляет платформы
+  сразу, если `progress.is_manifested(manifestation.id)` истинно.
+- Проявленные платформы запекаются отдельным `TerrainRenderer`, поэтому кеш
+  статического террейна не пересчитывается.
+
 ## Бой
 
 `slg/core/combat.py`:
@@ -302,6 +327,7 @@ crawler/spitter/shard; orb и боссы не дают). Субстанция �
 | `heal` | `entity, amount` |
 | `substance_gained` | `amount, substance, density` |
 | `substance_relieved` | `amount` |
+| `manifestation_completed` | `manifestation, substance` |
 | `checkpoint` | `checkpoint` |
 | `respawn` | — |
 | `boss_activated` | — |
@@ -321,8 +347,8 @@ crawler/spitter/shard; orb и боссы не дают). Субстанция �
 2. `SideProjection` — камера; для `vertical` уровней `vertical_bias=100`,
    иначе `-60`.
 3. `Background` (процедурные слои), `TerrainRenderer` (платформы).
-4. Чекпоинты → порталы → чаша сброса → фигура хаба → враги → боссы → снаряды →
-   шумовые кольца → игрок.
+4. Проявленный террейн/контур и узел → чекпоинты → порталы → чаша сброса →
+   фигура хаба → враги → боссы → снаряды → шумовые кольца → игрок.
 5. `Particles`, виньетка, HUD, оверлеи смерти/победы/финала/паузы.
 
 - Портал и фигура рисуются из `spec` (без `Entity`), как чекпоинты.

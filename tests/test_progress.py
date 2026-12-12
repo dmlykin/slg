@@ -53,6 +53,18 @@ def test_to_dict_is_sorted_and_from_dict_tolerant():
     progress = Progress.from_dict({"defeated": ["well", "swamp", 42]})
     assert progress.defeated == {"well", "swamp"}
     assert progress.to_dict() == {"defeated": ["swamp", "well"], "substance": 0.0,
-                                  "deposited": 0.0}
+                                  "deposited": 0.0, "manifested": []}
     assert Progress.from_dict({"defeated": [], "substance": 5.0}).deposited == 0.0
     assert Progress.from_dict({"deposited": "много"}).deposited == 0.0
+
+
+def test_manifested_roundtrip_and_idempotence():
+    once = Progress().mark_manifested("swamp_dam")
+    twice = once.mark_manifested("swamp_dam")
+    assert once is twice
+    assert once.is_manifested("swamp_dam")
+    assert not once.is_manifested("well_bridge")
+    assert once.with_substance(12.0).manifested == {"swamp_dam"}
+    restored = Progress.from_dict(once.with_substance(12.0).to_dict())
+    assert restored == once.with_substance(12.0)
+    assert Progress.from_dict({"manifested": ["swamp_dam", 4]}).manifested == {"swamp_dam"}

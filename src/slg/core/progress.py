@@ -28,40 +28,57 @@ class Progress:
     """Defeated level keys ("swamp" / "glass" / "well") + carried substance.
 
     `deposited` is the substance relieved at the hub figure: it grows
-    monotonically and is never given back.
+    monotonically and is never given back. `manifested` stores ids of built
+    level fragments.
     """
 
     defeated: frozenset[str] = field(default_factory=frozenset)
     substance: float = 0.0
     deposited: float = 0.0
+    manifested: frozenset[str] = field(default_factory=frozenset)
 
     def is_defeated(self, key: str) -> bool:
         return key in self.defeated
+
+    def is_manifested(self, manifestation_id: str) -> bool:
+        return manifestation_id in self.manifested
 
     def mark_defeated(self, key: str) -> "Progress":
         """Idempotently add a defeated key; returns the new Progress."""
         if key in self.defeated:
             return self
-        return Progress(self.defeated | {key}, self.substance, self.deposited)
+        return Progress(self.defeated | {key}, self.substance, self.deposited,
+                        self.manifested)
+
+    def mark_manifested(self, manifestation_id: str) -> "Progress":
+        """Idempotently record a built level fragment."""
+        if manifestation_id in self.manifested:
+            return self
+        return Progress(self.defeated, self.substance, self.deposited,
+                        self.manifested | {manifestation_id})
 
     def with_substance(self, amount: float) -> "Progress":
         """Return a copy carrying the given substance (clamped >= 0)."""
-        return Progress(self.defeated, max(0.0, amount), self.deposited)
+        return Progress(self.defeated, max(0.0, amount), self.deposited,
+                        self.manifested)
 
     def with_deposit(self, amount: float) -> "Progress":
         """Return a copy with the relieved amount added to the deposit."""
         return Progress(self.defeated, self.substance,
-                        self.deposited + max(0.0, amount))
+                        self.deposited + max(0.0, amount), self.manifested)
 
     def to_dict(self) -> dict:
         return {"defeated": sorted(self.defeated), "substance": self.substance,
-                "deposited": self.deposited}
+                "deposited": self.deposited, "manifested": sorted(self.manifested)}
 
     @staticmethod
     def from_dict(data: dict) -> "Progress":
         raw = data.get("defeated") if isinstance(data, dict) else None
         if not isinstance(raw, list):
             raw = []
+        manifested = data.get("manifested") if isinstance(data, dict) else None
+        if not isinstance(manifested, list):
+            manifested = []
         substance = data.get("substance", 0.0) if isinstance(data, dict) else 0.0
         if isinstance(substance, bool) or not isinstance(substance, (int, float)):
             substance = 0.0
@@ -69,7 +86,8 @@ class Progress:
         if isinstance(deposited, bool) or not isinstance(deposited, (int, float)):
             deposited = 0.0
         return Progress(frozenset(k for k in raw if isinstance(k, str)),
-                        float(substance), float(deposited))
+                        float(substance), float(deposited),
+                        frozenset(k for k in manifested if isinstance(k, str)))
 
     @staticmethod
     def load(path: str | Path | None = None) -> "Progress":

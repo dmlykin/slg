@@ -12,6 +12,7 @@ from slg.render.characters import (
     draw_checkpoint,
     draw_crawler,
     draw_figure,
+    draw_manifestation,
     draw_noise_ring,
     draw_orb,
     draw_player,
@@ -58,6 +59,12 @@ class Renderer:
             session.world.bounds, theme=session.spec.theme, vertical=session.spec.vertical
         )
         self.terrain = terrain if terrain is not None else TerrainRenderer(session.spec.platforms)
+        manifestation = session.spec.manifestation
+        self.manifested_terrain = (
+            TerrainRenderer(manifestation.platforms, rng_seed=4243)
+            if manifestation is not None else None
+        )
+        self._manifest_notice_timer = 0.0
         self.particles = Particles()
         self.hud = Hud()
         self.victory_title = victory_title
@@ -109,6 +116,7 @@ class Renderer:
         bus.subscribe("telegraph", self._on_telegraph)
         bus.subscribe("sharp_hit", self._on_sharp_hit)
         bus.subscribe("orb_shattered", self._on_orb_shattered)
+        bus.subscribe("manifestation_completed", self._on_manifestation_completed)
 
     # ------------------------------------------------------------------ events
 
@@ -134,9 +142,15 @@ class Renderer:
     def _on_orb_shattered(self, x, y) -> None:
         self.particles.spark_burst(x, y)
 
+    def _on_manifestation_completed(self, manifestation, substance) -> None:
+        self._manifest_notice_timer = 2.0
+        e = self.session.player.entity
+        self.particles.heal_glow(e.x, e.y - 10)
+
     # ------------------------------------------------------------------ frame
 
     def update(self, dt: float) -> None:
+        self._manifest_notice_timer = max(0.0, self._manifest_notice_timer - dt)
         e = self.session.player.entity
         self.projection.update(dt, e.x, e.y, e.facing, e.vy)  # type: ignore[attr-defined]
         cam = self.projection.camera_center()
@@ -148,6 +162,14 @@ class Renderer:
 
         self.background.draw(surface, self.projection)  # type: ignore[arg-type]
         self.terrain.draw(surface, session.world.platforms, to_screen)
+        manifestation = session.spec.manifestation
+        if manifestation is not None and session.manifestation_completed:
+            assert self.manifested_terrain is not None
+            self.manifested_terrain.draw(
+                surface, manifestation.platforms, to_screen
+            )
+            draw_manifestation(surface, manifestation, True, False,
+                               to_screen, session.world.time)
 
         for cp in session.spec.checkpoints:
             draw_checkpoint(surface, cp, cp.name in session.activated_checkpoints,
@@ -161,6 +183,10 @@ class Renderer:
             states = [session.face_state(face) for face in session.spec.figure.faces]
             draw_figure(surface, session.spec.figure, states, to_screen,
                         session.world.time)
+        if manifestation is not None and not session.manifestation_completed:
+            draw_manifestation(surface, manifestation, False,
+                               session.manifestation_armed,
+                               to_screen, session.world.time)
 
         for enemy in session.enemies:
             if enemy.entity.alive:
@@ -192,6 +218,8 @@ class Renderer:
         self.hud.boss_bars(surface, session.bosses)
         self._checkpoint_near = self._near_checkpoint()
         self.hud.interact_prompt(surface, self._prompt_text())
+        if self._manifest_notice_timer > 0.0:
+            self.hud.notice(surface, "Мир обрёл плотность")
         if session.player.state == "dead":
             self.hud.death_overlay(
                 surface, session.death_timer / session.cfg.player.death_respawn_delay
@@ -232,6 +260,14 @@ class Renderer:
             step = min(session.cfg.density.relief_step,
                        session.player.substance)
             return f"E — оставить {step:.0f} у Жрицы"
+        manifestation = self._near_manifestation()
+        if manifestation is not None:
+            missing = max(0.0, manifestation.cost - session.player.substance)
+            if missing > 0.0:
+                return f"{manifestation.name}: не хватает {missing:.0f} плотности"
+            if session.manifestation_armed:
+                return f"E ещё раз — проявить «{manifestation.name}»"
+            return f"E — проявить «{manifestation.name}» за {manifestation.cost:.0f}"
         if self._checkpoint_near:
             return CHECKPOINT_PROMPT
         return None
@@ -267,6 +303,17 @@ class Renderer:
         for face in figure.faces:
             if within_reach(e.x, e.y, face.x, face.y, radius, pad):
                 return face
+        return None
+
+    def _near_manifestation(self):
+        manifestation = self.session.spec.manifestation
+        e = self.session.player.entity
+        if (manifestation is None or self.session.manifestation_completed
+                or self.session.player.state == "dead"):
+            return None
+        if within_reach(e.x, e.y, manifestation.x, manifestation.y,
+                        manifestation.radius, self.session.cfg.hub.interact_vertical_pad):
+            return manifestation
         return None
 
     def _near_relief(self):

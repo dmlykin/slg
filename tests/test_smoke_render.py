@@ -60,6 +60,23 @@ def test_render_frames_without_crash():
     pygame.quit()
 
 
+def test_render_manifestation_ghost_and_completed():
+    screen, session, renderer = _boot()
+    m = session.spec.manifestation
+    assert m is not None
+    session.player.respawn_at(m.x, m.y)
+    renderer.draw(screen)
+    session.player.gain_substance(m.cost)
+    dt = session.cfg.physics.fixed_dt
+    session.update(dt, InputIntents(interact_pressed=True))
+    session.update(dt, InputIntents(interact_pressed=True))
+    renderer.update(dt)
+    renderer.draw(screen)
+    assert session.manifestation_completed
+    assert m.platforms[0] in session.world.platforms
+    pygame.quit()
+
+
 def test_render_death_and_victory_paths():
     screen, session, renderer = _boot()
     # death path

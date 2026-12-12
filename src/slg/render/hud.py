@@ -126,6 +126,14 @@ class Hud:
             tip = self.font.render(hint, True, color)
             surface.blit(tip, tip.get_rect(center=(640, 402)))
 
+    def notice(self, surface: pygame.Surface, text: str) -> None:
+        label = self.font.render(text, True, PALETTE["heal_glow"])
+        rect = label.get_rect(center=(640, 126))
+        glow = pygame.Surface((rect.width + 24, rect.height + 12), pygame.SRCALPHA)
+        glow.fill((*PALETTE["density"], 70))
+        surface.blit(glow, (rect.left - 12, rect.top - 6))
+        surface.blit(label, rect)
+
     def pause_overlay(self, surface: pygame.Surface) -> None:
         shade = pygame.Surface((1280, 720), pygame.SRCALPHA)
         shade.fill((6, 7, 5, 150))

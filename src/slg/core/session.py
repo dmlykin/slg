@@ -46,6 +46,12 @@ class Session:
         self.world = World(bus=self.bus)
         self.world.bounds = self.spec.bounds
         self.world.platforms = list(self.spec.platforms)
+        manifestation = self.spec.manifestation
+        self.manifestation_completed = (
+            manifestation is None or self.progress.is_manifested(manifestation.id)
+        )
+        if manifestation is not None and self.manifestation_completed:
+            self.world.platforms.extend(manifestation.platforms)
         self.world.kill_zones = list(self.spec.kill_zones)
         self.world.checkpoints = list(self.spec.checkpoints)
 
@@ -70,6 +76,7 @@ class Session:
         self.boss_gate_active = False
         self.finale_dismissed = False
         self.relief_armed = False
+        self.manifestation_armed = False
 
         self.bus.subscribe("projectile_spawned", self._on_projectile_spawned)
         self.bus.subscribe("entity_died", self._on_entity_died)
@@ -184,6 +191,7 @@ class Session:
         self._set_boss_gate(False)
         self.death_timer = 0.0
         self.hit_pause_timer = 0.0
+        self.manifestation_armed = False
         self._was_attack_active = False
         self._swing_hits.clear()
         self.bus.publish("respawn")
@@ -210,6 +218,7 @@ class Session:
             return
         self.world.step_time(dt)
         self._update_relief_state()
+        self._update_manifestation_state()
 
         # death sequencing: fade delay handled by render via death_timer
         if self.player.state == "dead":
@@ -263,7 +272,7 @@ class Session:
 
     def _check_interactions(self, intents: InputIntents) -> None:
         """One E press does at most one thing, in a strict priority order:
-        finale dismissal -> portal -> figure face -> relief -> checkpoint."""
+        finale -> portal -> face -> relief -> manifestation -> checkpoint."""
         if not intents.interact_pressed:
             return
         e = self.player.entity
@@ -297,6 +306,22 @@ class Session:
             self.bus.publish("substance_relieved", amount=step)
             self.relief_armed = False
             return
+        manifestation = self.spec.manifestation
+        if (manifestation is not None and not self.manifestation_completed
+                and within_reach(e.x, e.y, manifestation.x, manifestation.y,
+                                 manifestation.radius, pad)):
+            if self.player.substance < manifestation.cost:
+                return
+            if not self.manifestation_armed:
+                self.manifestation_armed = True
+                return
+            self.player.set_substance(self.player.substance - manifestation.cost)
+            self.world.platforms.extend(manifestation.platforms)
+            self.manifestation_completed = True
+            self.manifestation_armed = False
+            self.bus.publish("manifestation_completed", manifestation=manifestation,
+                             substance=self.player.substance)
+            return
         self._check_checkpoint()
 
     def _update_relief_state(self) -> None:
@@ -312,6 +337,18 @@ class Session:
         if not within_reach(e.x, e.y, relief.x, relief.y, relief.radius,
                             self.cfg.hub.interact_vertical_pad):
             self.relief_armed = False
+
+    def _update_manifestation_state(self) -> None:
+        """Cancel an unconfirmed manifestation on leaving the node or dying."""
+        manifestation = self.spec.manifestation
+        if (manifestation is None or self.manifestation_completed
+                or not self.manifestation_armed):
+            return
+        e = self.player.entity
+        if (self.player.state == "dead"
+                or not within_reach(e.x, e.y, manifestation.x, manifestation.y,
+                                    manifestation.radius, self.cfg.hub.interact_vertical_pad)):
+            self.manifestation_armed = False
 
     def _restore_resources(self) -> None:
         self.player.entity.hp = self.player.entity.max_hp

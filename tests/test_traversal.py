@@ -7,6 +7,7 @@ from pathlib import Path
 
 from slg.core.level import LevelSpec
 from slg.core.player import InputIntents
+from slg.core.progress import Progress
 from slg.core.session import Session
 from slg.core.physics import aabb_overlap
 
@@ -23,6 +24,14 @@ def _traversal_spec() -> LevelSpec:
     return LevelSpec.from_dict(data)
 
 
+def _traversal_session(manifested: bool = True) -> Session:
+    spec = _traversal_spec()
+    progress = Progress()
+    if manifested and spec.manifestation is not None:
+        progress = progress.mark_manifested(spec.manifestation.id)
+    return Session(spec=spec, progress=progress)
+
+
 def _ground_ahead(session, x, y, half_w, half_h, dist=40):
     probe_x = x + half_w + dist
     probe_y = y + half_h + 12
@@ -33,7 +42,7 @@ def _ground_ahead(session, x, y, half_w, half_h, dist=40):
 
 
 def test_level_is_traversable_left_to_right():
-    session = Session(spec=_traversal_spec())
+    session = _traversal_session()
     dt = session.cfg.physics.fixed_dt
     p = session.player
     jump_hold = 0.0
@@ -56,7 +65,7 @@ def test_level_is_traversable_left_to_right():
 
 def test_level_can_be_traversed_after_checkpoint_too():
     """From the checkpoint onward the same traversal works (respawn path)."""
-    session = Session(spec=_traversal_spec())
+    session = _traversal_session()
     dt = session.cfg.physics.fixed_dt
     p = session.player
     p.entity.x = 2450

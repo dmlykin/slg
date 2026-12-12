@@ -16,7 +16,8 @@
     { "x": 2560, "y": 300, "w": 360, "h": 320, "organic": false },
     { "x": 3000, "y": 420, "w": 180, "h": 300, "organic": false },
     { "x": 3240, "y": 540, "w": 160, "h": 300, "organic": false },
-    { "x": 3400, "y": 620, "w": 2000, "h": 380, "organic": false }
+    { "x": 3400, "y": 620, "w": 260, "h": 380, "organic": false },
+    { "x": 3900, "y": 620, "w": 1500, "h": 380, "organic": false }
   ],
   "kill_zones": [
     { "x": 0, "y": 700, "w": 5400, "h": 700 }
@@ -28,6 +29,13 @@
   "portals": [
     { "x": 260, "y": 592, "radius": 70, "name": "back_02", "target": "hub" }
   ],
+  "manifestation": {
+    "id": "glass_gallery", "name": "Зеркальная галерея",
+    "x": 3580, "y": 592, "radius": 70, "cost": 40,
+    "platforms": [
+      { "x": 3660, "y": 620, "w": 240, "h": 380, "organic": false }
+    ]
+  },
   "enemies": [
     { "type": "shard", "x": 320, "y": 598 },
     { "type": "crawler", "x": 560, "y": 605 },

@@ -334,6 +334,18 @@ def make_tink() -> np.ndarray:
     return w * _env(len(t), 0.001, 0.1)
 
 
+def make_manifestation() -> np.ndarray:
+    """Low rising chord for matter becoming solid world."""
+    t = _t(1.1)
+    w = np.zeros(len(t), dtype=np.float32)
+    for i, f in enumerate((65.41, 98.0, 130.81, 196.0)):
+        start = int(SAMPLE_RATE * 0.10 * i)
+        n = len(t) - start
+        tone = np.sin(2 * math.pi * f * t[:n]) * np.exp(-t[:n] * 1.8) * 0.32
+        w[start:] += tone.astype(np.float32)
+    return w * _env(len(t), 0.02, 0.5)
+
+
 DRONE_BUILDERS = {"swamp": make_drone, "glass": make_glass_drone,
                   "well": make_well_drone, "sanctum": make_sanctum_drone}
 DRONE_VOLUME = {"swamp": 0.30, "glass": 0.12, "well": 0.16, "sanctum": 0.14}
@@ -382,6 +394,7 @@ class AudioSystem:
             "victory": make_victory,
             "travel": make_travel,
             "tink": make_tink,
+            "manifestation": make_manifestation,
         }
         for name, fn in builders.items():
             self.sounds[name] = pygame.sndarray.make_sound(_stereo(fn()))
@@ -419,6 +432,8 @@ class AudioSystem:
         bus.subscribe("boss_phase", lambda phase: self._play("roar", 0.9))
         bus.subscribe("victory", lambda: self._play("victory", 0.9))
         bus.subscribe("travel", lambda target: self._play("travel", 0.8))
+        bus.subscribe("manifestation_completed",
+                      lambda manifestation, substance: self._play("manifestation", 0.85))
 
     def _on_entity_died(self, entity) -> None:
         if entity.kind == "player":
