@@ -25,7 +25,12 @@ from slg.render.menu import MenuRenderer
 from slg.render.renderer import Renderer
 from slg.render.terrain import TerrainRenderer
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
+# In a PyInstaller bundle the entry script is top-level, so __file__ points at
+# the bundle root: data lands at <_MEIPASS>/slg/data (see --add-data in CI).
+if hasattr(sys, "_MEIPASS"):
+    DATA_DIR = Path(sys._MEIPASS) / "slg" / "data"
+else:
+    DATA_DIR = Path(__file__).resolve().parent / "data"
 LEVEL_KEYS = ["hub", "swamp", "glass", "well", "end"]
 LEVELS = {key: DATA_DIR / f"level_0{i}.json" for i, key in enumerate(LEVEL_KEYS)}
 
