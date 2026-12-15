@@ -172,7 +172,7 @@ def test_twins_mirror_hp_for_the_heavy_player():
     blade = next(b for b in session.bosses if b.kind == "blade")
     base_hp = blade.entity.max_hp
     blade.apply_mirror(1.0)
-    assert blade.entity.max_hp == round(base_hp * 1.35)
+    assert blade.entity.max_hp == round(base_hp * 1.25)
     assert blade.entity.hp == blade.entity.max_hp
 
 
@@ -180,11 +180,11 @@ def test_twins_mirror_speed_for_the_light_player():
     session = _twins_session()
     blade = next(b for b in session.bosses if b.kind == "blade")
     blade.apply_mirror(0.0)
-    assert blade._speed_mult() == pytest.approx(1.3)
-    assert blade._telegraph_mult() == pytest.approx(0.8)
+    assert blade._speed_mult() == pytest.approx(1.2)
+    assert blade._telegraph_mult() == pytest.approx(0.9)
     # mirrors stack multiplicatively with phase 2
     blade.phase = 2
-    assert blade._speed_mult() == pytest.approx(1.3 * blade.b.phase2_speed_mult)
+    assert blade._speed_mult() == pytest.approx(1.2 * blade.b.phase2_speed_mult)
 
 
 def test_boss_trigger_applies_mirror_before_activation():
@@ -195,7 +195,7 @@ def test_boss_trigger_applies_mirror_before_activation():
     run_frames(session, 0.1)
     blade = next(b for b in session.bosses if b.kind == "blade")
     assert blade.state != "dormant"
-    assert blade.entity.max_hp == round(session.cfg.blade.max_hp * 1.35)
+    assert blade.entity.max_hp == round(session.cfg.blade.max_hp * 1.25)
 
 
 # ------------------------------------------------------------------ keeper
