@@ -182,7 +182,7 @@ class Renderer:
         for cp in session.spec.checkpoints:
             draw_checkpoint(surface, cp, cp.name in session.activated_checkpoints,
                             to_screen, session.world.time)
-        for portal in session.spec.portals:
+        for portal in session.portals:
             draw_portal(surface, portal, to_screen, session.world.time,
                         locked=session.portal_state(portal) == "locked")
         if session.spec.relief is not None:
@@ -314,7 +314,7 @@ class Renderer:
         if self.session.player.state == "dead":
             return None
         pad = self.session.cfg.hub.interact_vertical_pad
-        for portal in self.session.spec.portals:
+        for portal in self.session.portals:
             if within_reach(e.x, e.y, portal.x, portal.y, portal.radius, pad):
                 return portal
         return None

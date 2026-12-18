@@ -419,6 +419,7 @@ class HubConfig:
 
     face_radius: float = 70.0      # horizontal reach of one face's zone
     interact_vertical_pad: float = 40.0
+    portal_radius: float = 70.0    # horizontal reach of a defeated boss's return gate
 
 
 @dataclass(frozen=True)

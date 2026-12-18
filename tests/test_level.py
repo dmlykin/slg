@@ -192,6 +192,8 @@ def test_respawn_resets_undead_boss_and_gate(session):
 
 
 def test_victory_keeps_boss_dead_on_respawn_path(session):
+    from slg.core.progress import Progress
+
     run_frames(session, 0.5)
     boss = session.boss
     boss.activate()
@@ -200,11 +202,84 @@ def test_victory_keeps_boss_dead_on_respawn_path(session):
     run_frames(session, 0.05)
     assert session.victory
     assert session.boss_defeated
+    assert session.return_portal in session.portals
     session.respawn_everything()
-    assert session.boss.entity.hp == 0 or session.boss is None or not session.boss.entity.alive
+    assert session.boss is None
+    assert not session.bosses
+    assert not any(e.kind == "boss" for e in session.world.entities)
 
 
 DATA_LEVEL_02 = Path(__file__).resolve().parents[1] / "src" / "slg" / "data" / "level_02.json"
+
+
+def test_defeated_boss_does_not_respawn_and_leaves_hub_portal():
+    from slg.core.progress import Progress
+    from slg.core.session import Session
+
+    progress = Progress().mark_defeated("swamp")
+    session = Session(spec=LevelSpec.load(DATA_LEVEL), progress=progress,
+                      level_key="swamp")
+    assert session.boss_defeated
+    assert session.victory is False
+    assert session.bosses == []
+    assert not any(e.kind == "boss" for e in session.world.entities)
+
+    trig = session.spec.boss_trigger
+    session.player.respawn_at(trig.x + trig.width / 2, trig.y + 40)
+    run_frames(session, 0.2)
+    assert not session.boss_gate_active
+
+    gate = session.return_portal
+    assert gate is not None
+    assert gate.target == "hub"
+    assert gate in session.portals
+    assert gate.x == pytest.approx(3700.0)
+    assert gate.y == pytest.approx(592.0)
+
+    targets: list[str] = []
+    session.bus.subscribe("travel", lambda target: targets.append(target))
+    p = session.player
+    p.respawn_at(gate.x, gate.y)
+    p.entity.hp = 10
+    run_frames(session, 0.05)
+    session.update(session.cfg.physics.fixed_dt, InputIntents(interact_pressed=True))
+    assert targets == ["hub"]
+    assert p.entity.hp == p.entity.max_hp
+
+
+def test_undefeated_boss_still_resets_on_death_with_level_key():
+    from slg.core.progress import Progress
+    from slg.core.session import Session
+
+    progress = Progress().mark_defeated("glass")
+    session = Session(spec=LevelSpec.load(DATA_LEVEL), progress=progress,
+                      level_key="swamp")
+    boss = session.boss
+    assert boss is not None
+    assert session.return_portal not in session.portals
+    session.player.respawn_at(3400.0, 592.0)
+    run_frames(session, 0.2)
+    boss.activate()
+    boss.entity.hp = 50
+    session.player.take_hit(999, 0.0)
+    run_frames(session, 2.0)
+    assert session.player.state == "idle"
+    assert session.boss.entity.hp == session.boss.entity.max_hp
+    assert session.boss.state == "dormant"
+
+
+def test_defeated_twins_leave_single_portal_between_spawns():
+    from slg.core.progress import Progress
+    from slg.core.session import Session
+
+    progress = Progress().mark_defeated("glass")
+    session = Session(spec=LevelSpec.load(DATA_LEVEL_02), progress=progress,
+                      level_key="glass")
+    assert session.bosses == []
+    gate = session.return_portal
+    assert gate is not None
+    assert gate.x == pytest.approx(4775.0)
+    assert gate.y == pytest.approx(590.0)
 
 
 def test_level_01_keeps_swamp_theme_and_single_boss():

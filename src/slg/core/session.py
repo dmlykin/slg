@@ -19,7 +19,7 @@ from slg.core.level import BossSpawn, FaceSpawn, LevelSpec
 from slg.core.physics import aabb_overlap, in_kill_zone, touching_sharp_side
 from slg.core.player import InputIntents, Player
 from slg.core.progress import Progress
-from slg.core.world import Entity, World
+from slg.core.world import Entity, Portal, World
 
 def within_reach(ex: float, ey: float, x: float, y: float, radius: float,
                  vertical_pad: float = 40.0) -> bool:
@@ -36,6 +36,7 @@ class Session:
     cfg: Config = None  # type: ignore[assignment]
     bus: EventBus = None  # type: ignore[assignment]
     progress: Progress | None = None
+    level_key: str | None = None
 
     def __post_init__(self) -> None:
         if self.cfg is None:
@@ -75,7 +76,10 @@ class Session:
         self.death_timer = 0.0
         self.hit_pause_timer = 0.0
         self.victory = False
-        self.boss_defeated = False
+        self.boss_defeated = (
+            self.level_key is not None and self.progress.is_defeated(self.level_key)
+        )
+        self.return_portal = self._make_return_portal()
         self.boss_gate_active = False
         self.finale_dismissed = False
         self.relief_armed = False
@@ -112,6 +116,13 @@ class Session:
             return "available"
         return "locked"
 
+    @property
+    def portals(self) -> list[Portal]:
+        """Level portals plus the hub gate standing where the boss was defeated."""
+        if self.boss_defeated and self.return_portal is not None:
+            return [*self.spec.portals, self.return_portal]
+        return list(self.spec.portals)
+
     # ------------------------------------------------------------------ spawning
 
     def _boss_spawns(self) -> list[BossSpawn]:
@@ -119,6 +130,17 @@ class Session:
         if self.spec.boss is not None:
             spawns.append(self.spec.boss)
         return spawns
+
+    def _make_return_portal(self) -> Portal | None:
+        spawns = self._boss_spawns()
+        if not spawns:
+            return None
+        heights = [(self._boss_cfg(s.type) or self.cfg.boss).height for s in spawns]
+        x = sum(s.x for s in spawns) / len(spawns)
+        ground = sum(s.y + h / 2.0 for s, h in zip(spawns, heights)) / len(spawns)
+        y = ground - self.cfg.player.height / 2.0
+        name = f"{self.level_key}_return" if self.level_key else "boss_return"
+        return Portal(x, y, self.cfg.hub.portal_radius, name=name, target="hub")
 
     def _boss_cfg(self, type_: str):
         return {
@@ -133,11 +155,11 @@ class Session:
         self.enemies = []
         for s in self.spec.enemies:
             self._spawn_enemy(s.type, s.x, s.y)
-        if self.boss_defeated:
-            return
         for boss in self.bosses:
             self.world.despawn(boss.entity)
         self.bosses = []
+        if self.boss_defeated:
+            return
         for s in self._boss_spawns():
             if s.type not in _BOSS_KINDS:
                 raise ValueError(f"unknown boss type: {s.type}")
@@ -293,7 +315,7 @@ class Session:
         if self.hub_finale and not self.finale_dismissed:
             self.finale_dismissed = True
             return
-        for portal in self.spec.portals:
+        for portal in self.portals:
             if within_reach(e.x, e.y, portal.x, portal.y, portal.radius, pad):
                 if self.portal_state(portal) == "available":
                     self._restore_resources()

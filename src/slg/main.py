@@ -86,7 +86,7 @@ def load_level(index: int, progress: Progress,
     index = _clamp_level(index)
     key = LEVEL_KEYS[index]
     spec = LevelSpec.load(LEVELS[key])
-    session = Session(spec=spec, progress=progress)
+    session = Session(spec=spec, progress=progress, level_key=key)
     finale_text = HUB_SAVED_TEXT if progress.is_defeated("end") else HUB_GATE_TEXT
     if key == HUB_KEY:
         title, subtitle, hint = finale_text
