@@ -39,7 +39,7 @@ LEGACY_BOSS_SIZE = (96.0, 120.0)
 RECT_KEYS = ("x", "y", "w", "h")
 ITEM_ORDER = {
     "platforms": ("x", "y", "w", "h", "organic", "sharp"),
-    "kill_zones": ("x", "y", "w", "h"),
+    "kill_zones": ("x", "y", "w", "h", "enemies"),
     "checkpoints": ("x", "y", "radius", "name"),
     "portals": ("x", "y", "radius", "name", "target", "requires"),
     "enemies": ("type", "x", "y"),

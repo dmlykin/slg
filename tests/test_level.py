@@ -297,20 +297,23 @@ def test_level_03_loads():
     assert spec.name == "Немой колодец"
     assert spec.theme == "well"
     assert spec.vertical is True
-    assert spec.bounds == (0, -300, 2000, 5350)
+    assert spec.bounds == (0, -300, 2000, 5750)
     assert spec.boss is None
     assert [b.type for b in spec.bosses] == ["keeper"]
-    assert len(spec.checkpoints) == 3
-    assert {c.name for c in spec.checkpoints} == {"well_01", "well_02", "well_03"}
+    assert len(spec.checkpoints) == 4
+    assert {c.name for c in spec.checkpoints} == {
+        "well_01", "well_02", "well_03", "well_04",
+    }
     assert spec.boss_trigger is not None
     assert spec.boss_gate is not None
-    assert len(spec.kill_zones) == 2
-    assert len(spec.platforms) == 11
+    assert len(spec.kill_zones) == 3
+    assert spec.manifestation is None
+    assert len(spec.platforms) == 13
     assert all(p.organic for p in spec.platforms)
     assert not any(p.sharp for p in spec.platforms)
     assert {e.type for e in spec.enemies} == {"crawler", "spitter", "orb"}
     assert not any(e.type == "shard" for e in spec.enemies)
-    assert max(e.y for e in spec.enemies) < 4200
+    assert max(e.y for e in spec.enemies) < 4000
 
 
 def test_level_03_spawns_are_above_platforms():
@@ -373,7 +376,7 @@ def test_level_03_arena_floor_and_jump_are_safe():
 
     session = Session(spec=_level_03_geometry_spec())
     p = session.player
-    p.respawn_at(1000.0, 4622.0)
+    p.respawn_at(1700.0, 5022.0)
     run_frames(session, 0.5)
     assert p.state != "dead", "standing on the arena floor must be safe"
     run_frames(session, 0.05, InputIntents(jump_pressed=True, jump_held=True))
@@ -386,7 +389,7 @@ def test_level_03_boss_gate_closes_and_opens():
 
     session = Session(spec=LevelSpec.load(DATA_LEVEL_03))
     p = session.player
-    p.respawn_at(1500.0, 4622.0)
+    p.respawn_at(1500.0, 5022.0)
     run_frames(session, 0.3)
     assert session.boss_gate_active
     assert session.spec.boss_gate in session.world.platforms

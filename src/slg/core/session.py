@@ -54,6 +54,8 @@ class Session:
         if manifestation is not None and self.manifestation_completed:
             self.world.platforms.extend(manifestation.platforms)
         self.world.kill_zones = list(self.spec.kill_zones)
+        self.player_kill_zones = [z for z in self.world.kill_zones if not z.enemies]
+        self.enemy_kill_zones = [z for z in self.world.kill_zones if z.enemies]
         self.world.checkpoints = list(self.spec.checkpoints)
 
         self.player = Player(
@@ -245,8 +247,10 @@ class Session:
         for enemy in list(self.enemies):
             if enemy.entity.alive:
                 enemy.update(dt, self.player, self.world)
-                if enemy.entity.y > self.world.bounds[1] + self.world.bounds[3]:
+                if (enemy.entity.y > self.world.bounds[1] + self.world.bounds[3]
+                        or in_kill_zone(enemy.entity, self.enemy_kill_zones)):
                     enemy.entity.alive = False
+                    self.bus.publish("entity_died", entity=enemy.entity)
         for boss in self.bosses:
             if boss.entity.alive:
                 boss.update(dt, self.player, self.world, self._publish_projectile)
@@ -455,5 +459,5 @@ class Session:
 
     def _check_kill_zones(self) -> None:
         e = self.player.entity
-        if e.alive and in_kill_zone(e, self.world.kill_zones):
+        if e.alive and in_kill_zone(e, self.player_kill_zones):
             self.player.take_hit(self.cfg.physics.kill_zone_damage, 0.0, None)

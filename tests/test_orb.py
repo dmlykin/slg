@@ -54,10 +54,11 @@ def test_orb_falls_when_it_leaves_the_ledge():
 
 def test_orb_shatters_on_the_boss_arena():
     session = Session(spec=_well_spec())
+    session.enemy_kill_zones = []
     orb = _orb(session)
-    orb.entity.x = 1000.0
-    orb.entity.y = 3000.0
-    orb.base_y = 3000.0
+    orb.entity.x = 1800.0
+    orb.entity.y = 4600.0
+    orb.base_y = 4600.0
     orb.state = "fall"
     dt = session.cfg.physics.fixed_dt
     for _ in range(int(4.0 / dt)):
@@ -65,4 +66,4 @@ def test_orb_shatters_on_the_boss_arena():
         if not orb.entity.alive:
             break
     assert not orb.entity.alive
-    assert orb.entity.bottom == 4650.0
+    assert orb.entity.bottom == 5050.0

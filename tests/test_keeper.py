@@ -252,7 +252,7 @@ def test_shipped_well_spawns_a_keeper_and_can_be_beaten():
     session = Session(spec=LevelSpec.load(data_path))
     boss = session.boss
     assert isinstance(boss, KeeperBoss)
-    session.player.respawn_at(1000.0, 4622.0)
+    session.player.respawn_at(1700.0, 5022.0)
     run_frames(session, 0.2)
     assert boss.state != "dormant"
     boss.entity.hp = 1

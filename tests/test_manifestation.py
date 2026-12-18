@@ -117,7 +117,7 @@ def test_saved_manifestation_is_restored_without_payment():
     assert sum(p is m.platforms[0] for p in session.world.platforms) == 1
 
 
-@pytest.mark.parametrize("filename", ["level_01.json", "level_02.json", "level_03.json"])
+@pytest.mark.parametrize("filename", ["level_01.json", "level_02.json"])
 def test_shipped_manifestations_materialize_and_open_route(filename: str):
     spec = LevelSpec.load(DATA / filename)
     m = spec.manifestation
@@ -139,7 +139,6 @@ def test_shipped_manifestations_materialize_and_open_route(filename: str):
 @pytest.mark.parametrize("filename,left_right", [
     ("level_01.json", (2750.0, 2990.0)),
     ("level_02.json", (3660.0, 3900.0)),
-    ("level_03.json", (300.0, 540.0)),
 ])
 def test_shipped_manifestation_covers_an_unjumpable_gap(filename: str,
                                                         left_right: tuple[float, float]):

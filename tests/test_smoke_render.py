@@ -256,7 +256,7 @@ def test_render_keeper_telegraphs_echo_orbs_and_zones():
     renderer.draw(screen)
 
     # falling orbs turn into shock zones while the player makes noise
-    session.player.respawn_at(1000.0, 4622.0)
+    session.player.respawn_at(1700.0, 5022.0)
     boss.state, boss.pattern, boss.state_timer = "active", "call_orbs", 0.0
     boss._orbs_spawned = False
     dt = session.cfg.physics.fixed_dt

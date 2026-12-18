@@ -92,12 +92,13 @@ class Platform:
 
 @dataclass(frozen=True)
 class KillZone:
-    """Falling here kills the player (abyss)."""
+    """Falling here kills the player, or only regular enemies when `enemies` is set."""
 
     x: float
     y: float
     width: float
     height: float
+    enemies: bool = False
 
 
 @dataclass(frozen=True)
